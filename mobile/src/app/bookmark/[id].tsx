@@ -150,16 +150,10 @@ export default function BookmarkScreen() {
     try {
       await api(`/api/bookmarks/${b.id}`, {
         method: "PUT",
-        // The route assigns these fields wholesale, so send them back unchanged.
-        json: {
-          url: b.url,
-          title: b.title,
-          description: b.description,
-          image: b.image,
-          type: b.type,
-          favicon: b.favicon,
-          notes: next,
-        },
+        // Only `notes`, as the site's NotesEditor: the route updates a field
+        // only when its key is sent, and re-sending the rest from this copy
+        // could write a stale (or veiled) title, url or image over the plume.
+        json: { notes: next },
       })
       setSavedNotes(next)
     } catch {

@@ -97,24 +97,31 @@ function Form({ bookmark, onClose, onSaved }: { bookmark: Bookmark; onClose: () 
   }
 
   const save = async () => {
+    // A veiled placeholder (« Contenu voilé », no url, the blurred image, no
+    // tags) must never be written back over the plume: the page only opens
+    // this form once the plume is in clear, this is the last guard.
+    if (bookmark.veiled) {
+      setError("Dévoile la plume pour la modifier.")
+      return
+    }
     setBusy(true)
     setError(null)
     try {
-      const saved = await api<Bookmark>(`/api/bookmarks/${bookmark.id}`, {
-        method: "PUT",
-        json: {
-          url: url.trim() || null,
-          title: title.trim(),
-          description: description.trim() || null,
-          image: fetched?.image !== undefined ? fetched.image : bookmark.image,
-          type,
-          favicon: fetched?.favicon !== undefined ? fetched.favicon : bookmark.favicon,
-          ...(fetched?.analysis ? { analysis: fetched.analysis } : {}),
-          icon,
-          tagIds: [...new Set([...tagIds, ...hiddenTagIds])],
-          collectionIds: collections.length ? [...new Set([...collectionIds, ...hiddenCollectionIds])] : collectionIds,
-        },
-      })
+      // Only what this form changed: the server updates a field only when its
+      // key is sent, so nothing stale from the copy we opened is written back.
+      const json: Record<string, unknown> = {
+        tagIds: [...new Set([...tagIds, ...hiddenTagIds])],
+        collectionIds: collections.length ? [...new Set([...collectionIds, ...hiddenCollectionIds])] : collectionIds,
+      }
+      if (url.trim() !== (bookmark.url ?? "")) json.url = url.trim() || null
+      if (title.trim() !== bookmark.title) json.title = title.trim()
+      if (description.trim() !== (bookmark.description ?? "").trim()) json.description = description.trim() || null
+      if (type !== bookmark.type) json.type = type
+      if (icon !== (bookmark.icon ?? null)) json.icon = icon
+      if (fetched?.image !== undefined) json.image = fetched.image
+      if (fetched?.favicon !== undefined) json.favicon = fetched.favicon
+      if (fetched?.analysis) json.analysis = fetched.analysis
+      const saved = await api<Bookmark>(`/api/bookmarks/${bookmark.id}`, { method: "PUT", json })
       onSaved(saved)
       onClose()
     } catch (e) {

@@ -31,6 +31,8 @@ interface Bookmark {
   readOnly?: boolean
   /** The friend it was kept from, out of « Reçues ». */
   keptFrom?: { username: string; displayName: string | null } | null
+  /** The server's placeholder for a sensitive plume in « Voilé ». */
+  veiled?: boolean
 }
 /** As Bookmark, plus the dHash Hamming distance to the bookmark being viewed (0–64). */
 interface SimilarBookmark extends Bookmark { similarity: number }
@@ -59,6 +61,8 @@ export default function BookmarkPage() {
   const [tagInput, setTagInput] = useState("")
   const [saving, setSaving] = useState(false)
   const [fetching, setFetching] = useState(false)
+  /** The image « Récupérer » brought, sent with the next save. */
+  const [fetchedImage, setFetchedImage] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [sharing, setSharing] = useState(false)
@@ -85,6 +89,7 @@ export default function BookmarkPage() {
         setVeiledCopy(null)
         if (!b || b.error) { setBookmark(null); return }
         setBookmark(b)
+        setFetchedImage(null)
         setTitle(b.title)
         setDescription(b.description ?? "")
         setEditCollections(b.collections ?? [])
@@ -115,6 +120,7 @@ export default function BookmarkPage() {
 
   function fill(b: Bookmark) {
     setBookmark(b)
+    setFetchedImage(null)
     setTitle(b.title)
     setDescription(b.description ?? "")
     setEditCollections(b.collections ?? [])
@@ -178,7 +184,10 @@ export default function BookmarkPage() {
       const meta = await res.json()
       if (meta.title) setTitle(meta.title)
       if (meta.description) setDescription(meta.description)
-      if (meta.image) setBookmark((b) => b ? { ...b, image: meta.image } : b)
+      if (meta.image) {
+        setBookmark((b) => b ? { ...b, image: meta.image } : b)
+        setFetchedImage(meta.image)
+      }
       toast.success("Métadonnées récupérées")
     } catch {
       toast.error("Rechargement impossible")
@@ -188,22 +197,21 @@ export default function BookmarkPage() {
   }
 
   async function handleSave() {
-    if (!bookmark) return
+    // The placeholder of a veiled plume holds no title, tags or collections.
+    if (!bookmark || bookmark.veiled) return
     setSaving(true)
     try {
-      // `notes` is deliberately omitted: NotesEditor owns it and holds the
-      // current value. Spreading the stale copy from this page's state would
-      // silently revert a note saved a moment ago.
-      const { notes: _ownedByNotesEditor, ...rest } = bookmark
-      void _ownedByNotesEditor
-
+      // Only the fields this form edits. Spreading the page's copy sent back
+      // everything it held (video, icon, place, and `notes`, which NotesEditor
+      // owns): a stale or veiled copy would be written over the plume.
       const res = await fetch(`/api/bookmarks/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...rest,
           title,
           description,
+          // « Récupérer » may have brought a new image; otherwise it is left alone.
+          ...(fetchedImage ? { image: fetchedImage } : {}),
           tagIds: editTags.map((t) => t.id),
           collectionIds: editCollections.map((c) => c.id),
         }),
@@ -211,6 +219,7 @@ export default function BookmarkPage() {
       if (!res.ok) throw new Error()
       const updated = await res.json()
       setBookmark(updated)
+      setFetchedImage(null)
       setEditing(false)
       toast.success("Plume mise à jour")
     } catch {
