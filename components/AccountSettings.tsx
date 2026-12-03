@@ -190,7 +190,7 @@ export function AccountSettings({ account: initial }: { account: Account }) {
       </dl>
 
       <div className="mt-5 flex flex-wrap gap-2">
-        <a href="/api/account/export" className="raised-sm flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold text-muninn-ink">
+        <a href="/api/account/export" title="Le contenu sensible n'y figure que s'il est affiché (« Visible »)." className="raised-sm flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold text-muninn-ink">
           <Download className="h-4 w-4" />
           Télécharger mes données
         </a>
