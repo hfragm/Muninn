@@ -1,0 +1,70 @@
+name: Bug report
+description: Something does not work as described.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. **Security problems go through a private report instead** (see SECURITY.md).
+        Remove passwords, secrets, e-mail addresses and private URLs from anything you paste.
+        Les tickets en français sont bienvenus.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Server / website
+        - Android app
+        - Browser extension
+        - Installation / Docker / documentation
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Go to …
+        2. Click …
+        3. See …
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release or commit hash; for the app, the version shown at the bottom of the Plus tab.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How Muninn is installed
+      options:
+        - Docker Compose (this repository's file)
+        - Docker, other setup
+        - Dokploy / Coolify / other platform
+        - NAS (Synology, Unraid…)
+        - Without Docker (Node.js)
+        - Hosted service (muninn.asgard-ht.eu)
+        - Development (npm run dev)
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Browser and version, Android version, server OS and architecture, reverse proxy — whatever applies.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: The relevant part of `docker compose logs muninn` (or the browser console). Pasted as text.
+      render: text

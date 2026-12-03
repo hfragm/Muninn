@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/hfragm/Muninn/security/advisories/new
+    about: Privately, never in a public issue. See SECURITY.md.
+  - name: Self-hosting guides
+    url: https://github.com/hfragm/Muninn/blob/main/docs/self-hosting.md
+    about: Installation, configuration, backups and troubleshooting.
