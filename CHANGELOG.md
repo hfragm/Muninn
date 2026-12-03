@@ -25,6 +25,14 @@ one, and [back up](docs/self-hosting.md#backups).
 - A ready-made image, `ghcr.io/hfragm/muninn`, for `linux/amd64` and
   `linux/arm64`, published from `main` (`latest`) and from each release tag
   (`0.5.6`, `0.5`).
+- Passwords: change yours in Réglages → Mot de passe (site) or Compte → Mot
+  de passe (app), which signs out every other session, the app and the
+  extension; administrators set a temporary password for a forgotten one
+  from the moderation page, journaled, and the account chooses its own at
+  the next sign-in; « Mot de passe oublié ? » on the sign-in screens says
+  whom to ask. Migration `Passwords` adds one column and one table.
+  `MUNINN_PASSWORD` still only creates the first account: an existing
+  administrator keeps signing in with it until the password is changed.
 
 ### Fixed
 

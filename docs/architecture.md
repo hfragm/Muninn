@@ -127,8 +127,16 @@ old.
 the period without limit given to accounts that existed when billing started.
 Moderation: `profileModerationId` (the decision hiding the photo, display
 name and bio from others), `suspendedUntil`, `bannedAt`, `standingActionId`,
-`tokensValidAfter` (sessions signed in before it are refused). Terms:
-`termsVersion` and `termsAcceptedAt`.
+`tokensValidAfter` (sessions signed in before it are refused; also set when
+the password changes). Terms: `termsVersion` and `termsAcceptedAt`.
+Passwords: `passwordHash` (scrypt, `lib/password.ts`) and
+`mustChangePassword`, set by an administrator's temporary password until
+the owner chooses one.
+
+**`account_events`** — the journal of passwords: `userId`, `username`
+(copied, kept when the account goes), `actorId` (the owner, or the
+administrator), `kind` (`password_changed`, `password_reset`). Never the
+password nor the client's address.
 
 **`blocks`** — `blockerId`, `blockedId`, unique per pair, cascading with
 either account.
@@ -533,6 +541,9 @@ except where noted.
 | `/api/decisions/[id]` | GET | A decision about the caller's content or account (404 otherwise). |
 | `/api/decisions/[id]/appeal` | POST | `{ message }`, once per decision; reopens the case. |
 | `/api/account/standing` | POST | **Unauthenticated**, behind the sign-in failure counter. `{ email, password, appeal? }` → why a suspended or banned account may not sign in; with `appeal`, contests the decision. |
+| `/api/account/password` | POST | `{ currentPassword, newPassword }`. The current password behind the sign-in failure counter (403 wrong, 429 locked); the new one 10 to 200 characters, different. Signs out every session and token (`tokensValidAfter`); a bearer request gets `{ token, expiresAt }` back, the website signs in again itself. Journaled and notified. |
+| `/api/admin/accounts` | GET | Administrators only (403). `?q=` (2 characters at least) finds accounts by handle or e-mail, 20 at most; `?view=log` the `account_events` journal. |
+| `/api/admin/password-reset` | POST | Administrators only (403). `{ userId }` → `{ username, temporaryPassword }`, shown once (`no-store`). Signs the account out everywhere and sets `mustChangePassword`. 400 for one's own account. Journaled and notified. |
 | `/api/account/terms` | POST | `{ version }` accepts the current terms (hosted service only, 404 otherwise; 409 when the version moved). |
 | `/api/settings` | GET / PATCH | `nsfwEnabled`, `loginBackground`, `nsfwTags` |
 | `/api/bookmarks/[id]/snapshot` | GET / POST | Timeline for one bookmark; POST captures now. Slow by nature — a real browser loads the page. |
@@ -540,7 +551,7 @@ except where noted.
 | `/api/lenses` | GET / POST / PATCH | PATCH switches the active lens; `{activeLensId: null}` returns to unfiltered. |
 | `/api/lenses/[id]` | PUT / DELETE | Deleting the active lens resets `activeLensId`. |
 | `/api/settings/storage` | GET / PUT / POST | S3 config. GET masks the secret (`hasSecret` instead). PUT with the secret omitted keeps the stored one. POST tests a candidate config without saving it. PUT returns 409 when the env block is present. |
-| `/api/settings/public` | GET | **Unauthenticated.** Returns only `loginBackground`, the server `mode`, `beta` and `legal` (`{ consent, version }`: whether sign-up asks to accept the terms, and in which version), because `/login` and `/register` must paint before sign-in. Nothing personal here. |
+| `/api/settings/public` | GET | **Unauthenticated.** Returns only `loginBackground`, the server `mode`, `beta`, `legal` (`{ consent, version }`: whether sign-up asks to accept the terms, and in which version) and `support` (the hosted service's support address for a forgotten password, null elsewhere), because `/login` and `/register` must paint before sign-in. Nothing personal here. |
 | `/api/stats` | GET | |
 | `/api/billing` | GET | The plan: `enabled` (Stripe configured), `beta`, `required`, `exempt` (`beta`, `self-hosted`, `admin`, `subscribed`, `grace` or null), `count`, `limit`, `remaining` (null: no limit), `graceUntil`, `subscription`, `hasCustomer`, `testMode`, `prices` (cents, TTC; the app never shows them). |
 | `/api/billing/checkout` | POST | `{ interval: "month" \| "year" }` → `{ url }` of a Stripe Checkout session. 409 when already subscribed, 400 for the administrator, 404 without Stripe. |

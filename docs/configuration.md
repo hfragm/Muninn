@@ -26,7 +26,7 @@ secrets (see below).
 | `AUTH_SECRET` | Signs and encrypts the session cookie and the phone/extension tokens (`auth.ts`, `lib/mobile-token.ts`, `proxy.ts`). Generate with `openssl rand -base64 32`. Changing it signs everyone out. | *(32 random bytes, base64)* |
 | `NEXTAUTH_SECRET` | Older name of the same secret, still accepted. Set **one** of the two, never one of them to an empty string: an empty `AUTH_SECRET` hides `NEXTAUTH_SECRET`. The compose file sets both from `AUTH_SECRET`. | |
 | `MUNINN_EMAIL` | E-mail of the administrator account created on first start (`lib/accounts.ts`, migration `Accounts`). | `you@example.com` |
-| `MUNINN_PASSWORD` | Its initial password. Only used to create the account; afterwards the hash in the database is what counts. See [the administrator account](self-hosting.md#the-administrator-account). | |
+| `MUNINN_PASSWORD` | Its initial password. Only used to create the account; afterwards the hash in the database is what counts, so a password changed in **Réglages → Mot de passe** survives restarts with this variable still set. See [the administrator account](self-hosting.md#the-administrator-account). | |
 
 ## Server and accounts
 

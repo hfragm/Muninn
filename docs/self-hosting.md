@@ -87,17 +87,56 @@ variable and restarting; existing accounts are kept.
   as long as no administrator exists.
 
 The password is stored as a scrypt hash in the `users` table. **From then on
-the database is what counts**: changing `MUNINN_PASSWORD` or `MUNINN_EMAIL`
-later changes nothing. You can remove `MUNINN_PASSWORD` from the
-environment once the account exists (keep `MUNINN_EMAIL`: it costs nothing
-and the compose file requires it).
+the database is what counts**: `MUNINN_PASSWORD` is never read again for an
+account that exists, at start or at sign-in. So:
+
+- an install whose administrator was created from the variables keeps
+  signing in with that password, as long as nobody changes it;
+- a password changed in **Réglages → Mot de passe** survives every restart
+  and redeploy, even with the old `MUNINN_PASSWORD` still in the
+  environment, which then no longer works;
+- changing `MUNINN_PASSWORD` or `MUNINN_EMAIL` later changes nothing.
+
+You can remove `MUNINN_PASSWORD` from the environment once the account
+exists (keep `MUNINN_EMAIL`: it costs nothing and the compose file requires
+it). The only time the variables count again is a database with no
+administrator at all: the first sign-in with them creates one.
 
 Usernames are taken from the part of the e-mail before `@`.
 
+#### Changing a password
+
+Every account changes its own in **Réglages → Mot de passe** on the site,
+or **Compte → Mot de passe** in the app: the current password, then the new
+one twice (10 characters at least, as at sign-up). Wrong current passwords
+count against the same limit as the sign-in form. Once changed, every other
+session is signed out: other browsers, the phone app on other devices and
+the browser extension must sign in again; the browser or phone that made the
+change stays signed in. The account gets a notification « Ton mot de passe a
+été changé ».
+
 #### Resetting a forgotten password
 
-There is no e-mail sending, so no "forgot password" link. Write a new hash
-into the database. With Docker Compose:
+Muninn sends no e-mail, so there is no reset link: « Mot de passe oublié ? »
+on the sign-in screens tells people to ask their server's administrator
+(on the hosted service, the support address).
+
+The administrator, signed in on the site, opens **Modération**, finds the
+account under **Mots de passe** (by username or e-mail) and chooses
+**Mot de passe temporaire**. The server draws one (shown once: pass it on by
+a channel you trust), signs the account out everywhere, and at its next
+sign-in, on the site or in the app, the account must choose its own
+password before anything else. Each reset is recorded in the journal below
+it (who, for whom, when; never the password) and in the server log
+(`[accounts] temporary password set for @…`).
+
+An administrator cannot reset their own account that way. Signed in, change
+it in the settings.
+
+#### Last resort: the administrator's own password, by SQL
+
+If the administrator itself is locked out, and there is no other
+administrator, write a new hash into the database. With Docker Compose:
 
 ```bash
 HASH=$(docker compose exec -T muninn node -e 'const c=require("crypto"),s=c.randomBytes(16),k=c.scryptSync(process.argv[1].normalize("NFKC"),s,64,{N:16384,r:8,p:1,maxmem:67108864});console.log(["scrypt",16384,s.toString("base64"),k.toString("base64")].join("$"))' 'the new password')
@@ -106,8 +145,10 @@ echo "UPDATE users SET \"passwordHash\" = '$HASH' WHERE email = 'you@example.com
 ```
 
 `UPDATE 1` means done; sign in with the new password. Without Docker, run
-the same `node -e …` with your Node and the `UPDATE` with `psql`. An account
-locked by too many attempts unlocks by itself after the wait shown.
+the same `node -e …` with your Node and the `UPDATE` with `psql`. Sessions
+already open stay open: change the password once more from the settings to
+sign them all out. An account locked by too many attempts unlocks by itself
+after the wait shown.
 
 ### What not to set on your own server
 
@@ -632,7 +673,8 @@ proxy passes `X-Forwarded-Proto`. Changing `AUTH_SECRET` also signs everyone
 out once.
 
 **The password is right but refused.** `MUNINN_PASSWORD` only creates the
-account; once it exists, the stored hash counts. See
+account; once it exists, the stored hash counts, and a password changed in
+the settings replaces the variable's for good. See
 [resetting a password](#resetting-a-forgotten-password). Several wrong
 attempts also lock the account for a while.
 
