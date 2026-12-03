@@ -1,0 +1,38 @@
+# Muninn without Docker: the standalone Next.js server under systemd.
+#
+#   sudo cp deploy/systemd/muninn.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now muninn
+#   journalctl -u muninn -f
+#
+# Expects the layout of docs/install/manual.md: the built app in
+# /opt/muninn/app, the settings in /etc/muninn/muninn.env, the data in
+# /var/lib/muninn, all run by the `muninn` system user.
+
+[Unit]
+Description=Muninn bookmark manager
+Documentation=https://github.com/hfragm/Muninn/blob/main/docs/install/manual.md
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=muninn
+Group=muninn
+WorkingDirectory=/opt/muninn/app
+EnvironmentFile=/etc/muninn/muninn.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the app writes only to /var/lib/muninn (videos, thumbnails, and
+# the images through the public/uploads symlink) and to Next's own cache.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/muninn /opt/muninn/app/.next/cache
+
+[Install]
+WantedBy=multi-user.target

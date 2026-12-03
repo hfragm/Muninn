@@ -1,0 +1,45 @@
+# Adds Traefik in front of Muninn, with a Let's Encrypt certificate.
+#
+# From the repository root, with MUNINN_DOMAIN, ACME_EMAIL and AUTH_URL set
+# in .env:
+#
+#   docker compose -f docker-compose.yml -f deploy/traefik/docker-compose.yml up -d --build
+#
+# Already running Traefik for other services? Keep only the `muninn` part
+# below (labels and network) and use your own entry point and resolver names.
+# Guide: docs/install/docker-linux.md#variant-traefik.
+
+services:
+  muninn:
+    ports: !reset []
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.muninn.rule: Host(`${MUNINN_DOMAIN:?set MUNINN_DOMAIN in .env}`)
+      traefik.http.routers.muninn.entrypoints: websecure
+      traefik.http.routers.muninn.tls.certresolver: letsencrypt
+      traefik.http.services.muninn.loadbalancer.server.port: "3000"
+
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      # Large video uploads: no read timeout on requests.
+      - --entrypoints.websecure.transport.respondingtimeouts.readtimeout=0
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL:?set ACME_EMAIL in .env}
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+
+volumes:
+  letsencrypt:
