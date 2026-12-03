@@ -102,6 +102,7 @@ jobs:
       - name: Build and start
         run: |
           docker build -t ghcr.io/hfragm/muninn:latest .
+          docker compose pull db
           docker compose up -d --pull never --wait --wait-timeout 180
           curl -fsS http://localhost:3000/api/health
 
