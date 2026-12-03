@@ -47,7 +47,17 @@ export async function proxy(request: NextRequest) {
   */
   if (STATIC_ASSET.test(pathname)) return NextResponse.next()
 
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+  /*
+    Over HTTPS (AUTH_URL in https, or X-Forwarded-Proto: https from the reverse
+    proxy) Auth.js names the cookie `__Secure-authjs.session-token`; over plain
+    HTTP, `authjs.session-token`. getToken() only reads the one its
+    `secureCookie` names and defaults to the plain one, so behind an HTTPS proxy
+    every signed-in request looked signed out. Read the secure one first, then
+    the plain one: a browser only ever stores a __Secure- cookie set over HTTPS.
+  */
+  const token =
+    (await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET, secureCookie: true })) ??
+    (await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET, secureCookie: false }))
   const authorization = request.headers.get("authorization")
   const bearer = token ? null : await readBearer(authorization)
   const isLoggedIn = !!token || !!bearer
