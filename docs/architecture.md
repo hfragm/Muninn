@@ -156,8 +156,9 @@ The schema is changed by migrations only (`lib/migrations`, listed in
 `lib/migrations/index.ts`), run automatically on the app's first connection.
 `synchronize` is off: it compared entities to the database at every start and
 dropped any column an entity no longer declared. See
-[self-hosting.md](self-hosting.md#2-database) for upgrading and for writing a
-migration.
+[self-hosting.md](self-hosting.md#updates) for upgrading and
+[CONTRIBUTING.md](../CONTRIBUTING.md#changing-the-database-schema) for writing
+a migration.
 
 ---
 
@@ -505,7 +506,6 @@ Honest list; patches welcome.
   can't delete on bookmark delete — other rows may reference the same bytes.
   `npm run gc:storage` reclaims them, but only when someone runs it; nothing
   schedules it. Snapshots make the pile grow faster.
-- **Credentials are compared in plaintext**, non-constant-time, with no rate limit.
 - **`type: "note"`** is filterable but the add form has no type selector, so it
   cannot be created through the UI.
 - **Lens schedules use the server's local time**, with no timezone field. Fine for

@@ -21,14 +21,16 @@ edits are never clobbered by a later refetch.
 ### Your images become yours
 
 This is the part that differs from every hosted service. When Muninn finds a
-preview image it **downloads the bytes and stores them in your own S3 bucket**.
+preview image it **downloads the bytes and stores them on your own storage**
+(an S3 bucket, or the server's disk).
 The original site can go down, paywall itself, or hotlink-block you; your grid
 still renders.
 
-You have to bring that bucket — none is provided. Configure it under
-**Settings → Stockage** or via the `S3_*` environment block. Without one, images
-go to the container filesystem and are lost on redeploy. See
-[self-hosting.md](self-hosting.md#required--object-storage).
+Configure a bucket under **Settings → Stockage** or via the `S3_*`
+environment block. Without one, images are written to `public/uploads` on the
+server's disk, which the Docker Compose setup keeps in a volume; a container
+without that volume loses them on redeploy. See
+[self-hosting.md](self-hosting.md#object-storage-s3).
 
 Favicons are mirrored the same way, rather than hotlinked to Google's icon
 service.
