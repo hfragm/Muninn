@@ -334,12 +334,21 @@ export const TERMS_CHANGES: string[] = [
 ]
 
 /**
+ * Whether this server is the hosted service (MUNINN_HOSTED=1), the one these
+ * texts describe. Anywhere else they neither show nor get linked: /legal/<slug>
+ * says the server is run by its administrator instead.
+ */
+export function hostedService(): boolean {
+  return /^(1|true|yes|oui|on)$/i.test(process.env.MUNINN_HOSTED?.trim() ?? "")
+}
+
+/**
  * Whether accounts must accept these texts: only on the hosted service
  * (MUNINN_HOSTED=1), whose texts they are. A self-hosted server is run by
  * someone else, under their own terms: Muninn imposes none there.
  */
 export function legalConsentRequired(): boolean {
-  return /^(1|true|yes|oui|on)$/i.test(process.env.MUNINN_HOSTED?.trim() ?? "")
+  return hostedService()
 }
 
 /** Whether an account that accepted `accepted` (or nothing) must accept the current version before going on. */
