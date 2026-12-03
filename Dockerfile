@@ -3,14 +3,14 @@
 # (sharp, Next's compiler, Tailwind, lightningcss) for both. The published
 # image (.github/workflows/docker.yml) is built from it for linux/amd64 and
 # linux/arm64.
-FROM node:22-alpine AS deps
+FROM node:25-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Exactly what package-lock.json lists: two builds of the same commit get
 # the same dependencies.
 RUN npm ci --no-audit --no-fund
 
-FROM node:22-alpine AS builder
+FROM node:25-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
@@ -23,7 +23,7 @@ ARG NEXT_PUBLIC_SOURCE_URL=
 ENV NEXT_PUBLIC_SOURCE_URL=$NEXT_PUBLIC_SOURCE_URL
 RUN npm run build
 
-FROM node:22-alpine AS runner
+FROM node:25-alpine AS runner
 LABEL org.opencontainers.image.title="Muninn" \
       org.opencontainers.image.description="Muninn, a visual memory: links, images, notes, photos and videos, found again by colour." \
       org.opencontainers.image.source="https://github.com/hfragm/Muninn" \
