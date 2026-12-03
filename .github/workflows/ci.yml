@@ -1,0 +1,107 @@
+# Checks every push and pull request. Needs no secret.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Server and website
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      # Not clean yet, knowingly (see docs/architecture.md#contributing):
+      # reported in the log, not failing the run.
+      - name: Lint
+        run: npx eslint
+        continue-on-error: true
+
+      - name: Build
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+
+  mobile:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+  extension:
+    name: Browser extension
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Syntax check
+        run: for f in extension/*.js extension/lib/*.js; do node --check "$f"; done
+
+      - name: Package
+        run: node scripts/extension-zip.mjs
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compose files are valid
+        run: |
+          cp .env.docker.example .env
+          sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci/; s/^AUTH_SECRET=.*/AUTH_SECRET=ci/; s/^MUNINN_PASSWORD=.*/MUNINN_PASSWORD=ci/' .env
+          printf 'MUNINN_DOMAIN=example.com\nACME_EMAIL=ci@example.com\n' >> .env
+          docker compose config --quiet
+          docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.yml config --quiet
+          docker compose -f docker-compose.yml -f deploy/traefik/docker-compose.yml config --quiet
+
+      - name: Build and start
+        run: |
+          docker compose up -d --build --wait --wait-timeout 180
+          curl -fsS http://localhost:3000/api/health
+
+      - name: Logs
+        if: always()
+        run: docker compose logs --no-color
