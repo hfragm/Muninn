@@ -46,6 +46,15 @@ export default function More() {
   const [stale, setStale] = useState<number | null>(null)
   const [requests, setRequests] = useState(0)
   const unread = useUnread()
+  // The legal pages are the hosted service's: linked only when the server says
+  // it is that service (`legal.consent`). A server too old to say still links them.
+  const [hostedLegal, setHostedLegal] = useState(false)
+  useEffect(() => {
+    fetch(`${prefs.server}/api/settings/public`, { headers: { Accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { legal?: { consent?: boolean } } | null) => setHostedLegal(!!d && (d.legal ? !!d.legal.consent : true)))
+      .catch(() => setHostedLegal(false))
+  }, [prefs.server])
 
   const loadCounts = useCallback(() => {
     void refreshSettings()
@@ -244,9 +253,11 @@ export default function More() {
             {prefs.email} · {prefs.server.replace(/^https?:\/\//, "")}
           </Text>
         </View>
-        <Text onPress={() => void Linking.openURL(`${prefs.server}/legal/mentions`)} style={{ fontSize: 11, color: alpha(palette.ink, 0.35) }}>
-          Mentions légales · Conditions · Confidentialité
-        </Text>
+        {hostedLegal && (
+          <Text onPress={() => void Linking.openURL(`${prefs.server}/legal/mentions`)} style={{ fontSize: 11, color: alpha(palette.ink, 0.35) }}>
+            Mentions légales · Conditions · Confidentialité
+          </Text>
+        )}
         {/* The source stays one tap away. */}
         <Text onPress={() => void Linking.openURL(SOURCE_URL)} style={{ fontSize: 11, color: alpha(palette.ink, 0.35) }}>
           Code source · v{Constants.expoConfig?.version}
