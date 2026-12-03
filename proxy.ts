@@ -55,9 +55,11 @@ export async function proxy(request: NextRequest) {
     every signed-in request looked signed out. Read the secure one first, then
     the plain one: a browser only ever stores a __Secure- cookie set over HTTPS.
   */
+  // The same secret as auth.ts and lib/mobile-token.ts: AUTH_SECRET, or the older NEXTAUTH_SECRET.
+  const secret = process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET
   const token =
-    (await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET, secureCookie: true })) ??
-    (await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET, secureCookie: false }))
+    (await getToken({ req: request, secret, secureCookie: true })) ??
+    (await getToken({ req: request, secret, secureCookie: false }))
   const authorization = request.headers.get("authorization")
   const bearer = token ? null : await readBearer(authorization)
   const isLoggedIn = !!token || !!bearer
