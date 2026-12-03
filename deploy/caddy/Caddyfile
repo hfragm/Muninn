@@ -1,0 +1,18 @@
+# HTTPS in front of Muninn. Caddy obtains and renews the certificate itself
+# (Let's Encrypt) as soon as MUNINN_DOMAIN points at this machine and ports
+# 80 and 443 are reachable from the internet.
+#
+# Used by deploy/caddy/docker-compose.yml. For a Caddy installed on the host
+# instead, replace `muninn:3000` with `127.0.0.1:3000`.
+
+{$MUNINN_DOMAIN} {
+	encode zstd gzip
+
+	# HSTS belongs to the proxy that terminates TLS (see next.config.ts).
+	header Strict-Transport-Security "max-age=31536000"
+
+	# Caddy passes X-Forwarded-Proto and X-Forwarded-Host by default, which
+	# Muninn needs for its sign-in redirects. It sets no body size limit, so
+	# videos (up to 2 GB) and the extension's images (25 MB) go through.
+	reverse_proxy muninn:3000
+}
