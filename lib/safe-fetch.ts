@@ -222,16 +222,16 @@ function ipReason(ip: string): string | null {
 }
 
 /**
- * Parse a user-supplied URL and refuse it unless it points at the public internet.
+ * The part of `assertPublicUrl` that needs no DNS: the scheme, an internal IP
+ * literal, a local network name. Throws BlockedUrlError like it, and returns
+ * the parsed URL with its bare host name when the address may be public.
  *
- * Returns the parsed URL so callers do not re-parse, and throws BlockedUrlError , 
- * with a message meant for the person who typed the address, otherwise.
- *
- * Every address behind the hostname has to pass, not just the first: a name with
- * both an A and an AAAA record is fair game for either, and undici picks. One
- * private answer poisons the name.
+ * Enough on its own where dialling is not about to happen and a lookup per
+ * address would be too slow: the bookmark file import checks thousands of
+ * links at once (lib/bookmark-import.ts). Anything actually fetched still goes
+ * through `assertPublicUrl`, every hop.
  */
-export async function assertPublicUrl(raw: string | URL): Promise<URL> {
+export function checkPublicUrlSyntax(raw: string | URL): { parsed: URL; host: string; literal: boolean } {
   let parsed: URL
   try {
     parsed = raw instanceof URL ? raw : new URL(raw)
@@ -256,7 +256,7 @@ export async function assertPublicUrl(raw: string | URL): Promise<URL> {
         `Adresse refusée : ${host} est une adresse interne, ${reason}. Muninn ne va chercher que des pages publiques.`
       )
     }
-    return parsed
+    return { parsed, host, literal: true }
   }
 
   if (host === "localhost" || PRIVATE_SUFFIXES.some((s) => host.endsWith(s))) {
@@ -273,6 +273,22 @@ export async function assertPublicUrl(raw: string | URL): Promise<URL> {
       `Adresse refusée : « ${host} » n'est pas un domaine public.`
     )
   }
+  return { parsed, host, literal: false }
+}
+
+/**
+ * Parse a user-supplied URL and refuse it unless it points at the public internet.
+ *
+ * Returns the parsed URL so callers do not re-parse, and throws BlockedUrlError , 
+ * with a message meant for the person who typed the address, otherwise.
+ *
+ * Every address behind the hostname has to pass, not just the first: a name with
+ * both an A and an AAAA record is fair game for either, and undici picks. One
+ * private answer poisons the name.
+ */
+export async function assertPublicUrl(raw: string | URL): Promise<URL> {
+  const { parsed, host, literal } = checkPublicUrlSyntax(raw)
+  if (literal) return parsed
 
   let addresses: { address: string }[]
   try {
