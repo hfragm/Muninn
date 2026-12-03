@@ -21,6 +21,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context"
 import "@/lib/backGuard"
 import { ConsentGate } from "@/components/ConsentGate"
 import { TermsGate } from "@/components/TermsGate"
+import { PasswordGate } from "@/components/PasswordGate"
 import { DialogHost } from "@/components/Dialog"
 import { Button, Muted, Title } from "@/components/ui"
 import { isAway } from "@/lib/away"
@@ -127,6 +128,8 @@ function Gate({ fontsLoaded }: { fontsLoaded: boolean }) {
       {session.signedIn && !locked ? <ConsentGate /> : null}
       {/* The terms to accept again (hosted service), above the rest. */}
       {session.signedIn && !locked ? <TermsGate /> : null}
+      {/* A temporary password from an administrator: a new one first. */}
+      {session.signedIn && !locked ? <PasswordGate /> : null}
     </View>
   )
 }
