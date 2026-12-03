@@ -4,6 +4,7 @@ import { useNsfw } from "@/lib/nsfw-context"
 import { StorageSettings } from "@/components/StorageSettings"
 import { AccountSettings, type Account } from "@/components/AccountSettings"
 import { BlockedAccounts } from "@/components/BlockedAccounts"
+import { BookmarkFileSettings } from "@/components/BookmarkFileSettings"
 import { ModerationNotice } from "@/components/ModerationNotice"
 import { useToast } from "@/components/Toaster"
 import { motion, AnimatePresence } from "framer-motion"
@@ -175,6 +176,8 @@ export default function SettingsPage() {
         {account?.mode === "multi" && <BlockedAccounts />}
 
         <AppearanceAndRefresh />
+
+        <BookmarkFileSettings />
 
         {/* The bookmarklet and the extension have their own page: Réglages → Capture. */}
         <section className="raised rounded-[28px] p-5">
