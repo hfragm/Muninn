@@ -164,6 +164,20 @@ export async function PATCH(request: Request) {
     patch.loginBackground = body.loginBackground
   }
   if (typeof body.nsfwSuggest === "boolean") patch.nsfwSuggest = body.nsfwSuggest
+  // Échap ×3 and the stealth mode (components/StealthGuard.tsx).
+  if (typeof body.nsfwEscape === "boolean") patch.nsfwEscape = body.nsfwEscape
+  if (body.nsfwPanicPage === "home" || body.nsfwPanicPage === "neutral") patch.nsfwPanicPage = body.nsfwPanicPage
+  if (typeof body.nsfwStealth === "boolean") patch.nsfwStealth = body.nsfwStealth
+  if (typeof body.nsfwNeutralUrl === "string") {
+    // An address the tab is sent to: http or https only, never javascript: or data:.
+    let ok = false
+    try {
+      const u = new URL(body.nsfwNeutralUrl.trim())
+      ok = (u.protocol === "https:" || u.protocol === "http:") && body.nsfwNeutralUrl.length <= 500
+    } catch {}
+    if (!ok) return NextResponse.json({ error: "Adresse invalide : elle doit commencer par https://." }, { status: 400 })
+    patch.nsfwNeutralUrl = body.nsfwNeutralUrl.trim()
+  }
   if (typeof body.wallCollectionId === "string" || body.wallCollectionId === null) {
     patch.wallCollectionId = body.wallCollectionId || null
   }

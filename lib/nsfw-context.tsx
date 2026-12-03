@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
 import { NsfwPinDialog } from "@/components/NsfwPinDialog"
+import { PANIC_KEY, StealthGuard } from "@/components/StealthGuard"
 
 /**
  * NSFW preferences live in Postgres — `settings.nsfwEnabled` for the master
@@ -32,6 +33,13 @@ interface NsfwState {
   nsfwLock: NsfwLock
   /** Minutes of inactivity before « Visible » closes; 0: never. */
   nsfwTimeout: number
+  /** Échap ×3 hides everything (components/StealthGuard.tsx). */
+  nsfwEscape: boolean
+  /** Where Échap ×3 goes: the hidden home page, or a harmless page. */
+  nsfwPanicPage: "home" | "neutral"
+  nsfwNeutralUrl: string
+  /** Mode furtif: the tab always reads « Muninn ». */
+  nsfwStealth: boolean
 }
 
 export interface NsfwLock {
@@ -50,6 +58,10 @@ const EMPTY: NsfwState = {
   nsfwSuggest: true,
   nsfwLock: { pin: false, timeout: 0, unlocked: false, expiresAt: null },
   nsfwTimeout: 0,
+  nsfwEscape: true,
+  nsfwPanicPage: "home",
+  nsfwNeutralUrl: "",
+  nsfwStealth: false,
 }
 
 export type NsfwMode = "hidden" | "veiled" | "visible"
@@ -101,6 +113,8 @@ interface NsfwContextType extends NsfwState {
   refresh: () => Promise<void>
   /** The inactivity timeout; refused (false) when it lengthens it without a window. */
   setNsfwTimeout: (minutes: number) => Promise<boolean>
+  /** Échap ×3 and the stealth mode's settings. Resolves to the server's error, or null. */
+  saveStealth: (patch: Partial<Pick<NsfwState, "nsfwEscape" | "nsfwPanicPage" | "nsfwNeutralUrl" | "nsfwStealth">>) => Promise<string | null>
   isNsfw: (tags: { name: string }[]) => boolean
   /**
    * A tag or collection name as it may be shown: a sensitive one reads
@@ -127,6 +141,7 @@ const NsfwContext = createContext<NsfwContextType>({
   lockNow: async () => {},
   refresh: async () => {},
   setNsfwTimeout: async () => false,
+  saveStealth: async () => null,
   isNsfw: () => false,
   shownName: (_k, item) => item.name,
   ready: false,
@@ -148,6 +163,10 @@ function normalize(data: unknown): NsfwState {
     nsfwSuggest: d.nsfwSuggest !== false,
     nsfwLock: normalizeLock(d.nsfwLock),
     nsfwTimeout: typeof d.nsfwTimeout === "number" ? d.nsfwTimeout : 0,
+    nsfwEscape: d.nsfwEscape !== false,
+    nsfwPanicPage: d.nsfwPanicPage === "neutral" ? "neutral" : "home",
+    nsfwNeutralUrl: typeof d.nsfwNeutralUrl === "string" ? d.nsfwNeutralUrl : "",
+    nsfwStealth: d.nsfwStealth === true,
   }
 }
 
@@ -187,7 +206,24 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
-    fetch("/api/settings")
+    // Échap ×3 asked the server for « Masqué » before leaving the page; if
+    // that did not get through (offline, too slow), it is asked again here,
+    // before anything waits on `ready`.
+    let pending: Promise<Response | null> = Promise.resolve(null)
+    try {
+      if (sessionStorage.getItem(PANIC_KEY)) {
+        pending = fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nsfwEnabled: false }) })
+          .then((r) => {
+            if (r.ok) sessionStorage.removeItem(PANIC_KEY)
+            return r
+          })
+          .catch(() => null)
+      }
+    } catch {
+      // No session storage: nothing was left behind.
+    }
+    pending
+      .then(() => fetch("/api/settings"))
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && data) setState(normalize(data))
@@ -260,6 +296,14 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
     if (!res?.ok) return false
     setState(normalize(await res.json()))
     return true
+  }, [])
+
+  const saveStealth = useCallback(async (patch: Partial<NsfwState>) => {
+    const res = await fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).catch(() => null)
+    const data = res ? await res.json().catch(() => null) : null
+    if (!res?.ok) return data?.error ?? "Enregistrement impossible."
+    setState(normalize(data))
+    return null
   }, [])
 
   // The deadline, kept by the server: when it passes, this tab drops back to
@@ -428,9 +472,10 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <NsfwContext.Provider
-      value={{ ...state, mode, setMode, nsfwParam: mode === "visible" ? "1" : mode === "veiled" ? "veil" : "0", isVeiled, setNsfwEnabled, setNsfwTags, setNsfwCollections, setNsfwSites, setNsfwSuggest, ensureUnlocked, lockNow, refresh, setNsfwTimeout, isNsfw, shownName, ready }}
+      value={{ ...state, mode, setMode, nsfwParam: mode === "visible" ? "1" : mode === "veiled" ? "veil" : "0", isVeiled, setNsfwEnabled, setNsfwTags, setNsfwCollections, setNsfwSites, setNsfwSuggest, ensureUnlocked, lockNow, refresh, setNsfwTimeout, saveStealth, isNsfw, shownName, ready }}
     >
       {children}
+      {ready ? <StealthGuard escape={state.nsfwEscape} stealth={state.nsfwStealth} target={state.nsfwPanicPage === "neutral" && state.nsfwNeutralUrl ? state.nsfwNeutralUrl : "/"} /> : null}
       <NsfwPinDialog open={!!prompt} title={prompt?.title ?? ""} submit={(pin) => prompt ? prompt.submit(pin) : Promise.resolve(null)} onClose={() => prompt?.done(false)} />
     </NsfwContext.Provider>
   )

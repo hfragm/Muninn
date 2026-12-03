@@ -18,6 +18,7 @@ import { PaperTitle, SECTION_TITLE as T } from "@/components/PaperTitle"
 import { Segmented } from "@/components/Segmented"
 import { SensitiveSites } from "@/components/SensitiveSites"
 import { NsfwProtection } from "@/components/NsfwProtection"
+import { StealthSettings } from "@/components/StealthSettings"
 import { CreateButtonFace } from "@/components/CreateButton"
 import { useFabStyle } from "@/lib/fab-style"
 import { longDate, MANAGE_PATH, useBilling } from "@/lib/billing-client"
@@ -406,6 +407,8 @@ export default function SettingsPage() {
           </p>
 
           <SensitiveSites />
+
+          <StealthSettings />
         </section>
         {/* Storage serves the whole server: administrator only. */}
         {isAdmin && <StorageSettings />}

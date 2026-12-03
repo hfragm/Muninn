@@ -25,6 +25,14 @@ export interface AppSettings {
    * server answers « hide », lib/nsfw-lock.ts). 0: never.
    */
   nsfwTimeout: number
+  /** Échap pressed three times within a second hides everything at once (components/StealthGuard.tsx). */
+  nsfwEscape: boolean
+  /** Where Échap ×3 goes: the home page, hidden, or a harmless page outside Muninn. */
+  nsfwPanicPage: "home" | "neutral"
+  /** The harmless page (http or https). */
+  nsfwNeutralUrl: string
+  /** Mode furtif: the tab always reads « Muninn », whatever page is open. */
+  nsfwStealth: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -34,6 +42,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   wallCollectionId: null,
   nsfwSuggest: true,
   nsfwTimeout: 0,
+  nsfwEscape: true,
+  nsfwPanicPage: "home",
+  nsfwNeutralUrl: "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal",
+  nsfwStealth: false,
 }
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof AppSettings)[]
