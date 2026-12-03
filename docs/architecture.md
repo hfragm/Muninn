@@ -478,9 +478,14 @@ person cut the file by hand.
 
 **Sensitive plumes are never weakened.** Existing tags and collections keep
 their mark whatever the file says; new ones take the file's (a Muninn
-export marks them with `MUNINN_NSFW_TAGS` and `MUNINN_NSFW`); a plume the
-file marks sensitive that would arrive without any sensitive tag or
-collection gets the tag « nsfw », marked.
+export marks them with `MUNINN_NSFW_TAGS` and `MUNINN_NSFW` on a folder);
+a plume the file marks sensitive (those, or `MUNINN_NSFW` on the link) that
+would arrive without any sensitive tag or collection is marked sensitive on
+its own (`bookmarks.nsfw`). The preview also lists the links on known adult
+sites (`suggestedSite`, lib/nsfw-sites.ts, decided on the server without any
+request, unless the account turned suggestions off): « Marquer comme
+sensibles ? », and `markAdult` marks them the same way. Links on the
+account's own sensitive sites need nothing: the gate covers them.
 
 **Pages are read in the background** (`lib/import-queue.ts`), because 5,000
 favourites cannot become 5,000 requests: two reads in flight for the whole
@@ -501,10 +506,12 @@ own import reads it back, so an export imported into an empty account gives
 the same links, titles, tags, collections, dates and notes. Plumes without
 a web address (notes, photos and videos sent from the phone) have nothing a
 browser could open: they are left out and counted; the JSON export
-(`/api/account/export`) holds everything. Sensitive plumes: `?sensitive=1`
-or `0` when chosen, otherwise the current view, in only when it shows them
-in clear (a veiled view cannot survive in a text file), and never before the
-18+ notice.
+(`/api/account/export`) holds the rest, under the same NSFW view. Sensitive
+plumes: `?sensitive=1` or `0` when chosen, otherwise the current view, in
+only when it shows them in clear (a veiled view cannot survive in a text
+file), never before the 18+ notice, and with a code only inside an open
+window (403 `{ pinRequired }`). A plume sensitive for any reason carries
+`MUNINN_NSFW="1"` on its link, so the file brings it back sensitive.
 
 ### Moderation, blocking and the terms
 
