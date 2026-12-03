@@ -12,6 +12,7 @@ import { BookmarkEntity } from "@/lib/entities/bookmark.entity"
 import { CollectionEntity } from "@/lib/entities/collection.entity"
 import { TagEntity } from "@/lib/entities/tag.entity"
 import { excludeNsfw, resolveNsfwView } from "@/lib/nsfw"
+import { hostedService } from "@/lib/legal"
 import { redirect } from "next/navigation"
 import { Suspense } from "react"
 
@@ -69,6 +70,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     order: { name: "ASC" },
   })
 
+  // The hosted service's legal pages are linked only where they apply.
+  const hosted = hostedService()
+
   return (
     <div className="flex h-full">
       {/*
@@ -80,7 +84,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <div className="hidden h-full md:flex">
         <SidebarBoundary>
           <Suspense fallback={<SidebarSkeleton />}>
-            <Sidebar collections={collections} tags={tags} />
+            <Sidebar collections={collections} tags={tags} hosted={hosted} />
           </Suspense>
         </SidebarBoundary>
       </div>
@@ -90,7 +94,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="min-h-0 flex-1">{children}</div>
       </main>
       <SidebarBoundary>
-        <MobileNav collections={collections} tags={tags} />
+        <MobileNav collections={collections} tags={tags} hosted={hosted} />
       </SidebarBoundary>
       {/* Global key handling. Renders nothing until a shortcut is used. */}
       <Suspense fallback={null}>

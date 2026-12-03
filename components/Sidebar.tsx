@@ -24,6 +24,8 @@ interface TagItem { id: string; name: string; color: string }
 interface SidebarProps {
   collections: Collection[]
   tags: TagItem[]
+  /** The hosted service (MUNINN_HOSTED): only there do its legal pages apply, and get linked. */
+  hosted: boolean
 }
 
 /** Override via NEXT_PUBLIC_SOURCE_URL if you deploy a fork. */
@@ -59,8 +61,7 @@ export const NAV_GROUPS = [
 ]
 
 /** `collections` and `tags` are kept for the layout that passes them; the menu no longer lists them. */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function Sidebar(_props: SidebarProps) {
+export function Sidebar({ hosted }: SidebarProps) {
   const pathname = usePathname()
 
   return (
@@ -152,10 +153,14 @@ export function Sidebar(_props: SidebarProps) {
             Code source
           </a>
           ·
-          <Link href="/legal/mentions" className="hover:text-muninn-ink/60 transition-colors">
-            Légal
-          </Link>
-          ·
+          {hosted && (
+            <>
+              <Link href="/legal/mentions" className="hover:text-muninn-ink/60 transition-colors">
+                Légal
+              </Link>
+              ·
+            </>
+          )}
           <a href="https://openmoji.org" target="_blank" rel="noopener noreferrer" title="Icônes : OpenMoji (CC BY-SA 4.0), Lucide, Iconoir" className="hover:text-muninn-ink/60 transition-colors">
             OpenMoji CC BY-SA
           </a>

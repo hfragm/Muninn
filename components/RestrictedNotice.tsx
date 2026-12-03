@@ -20,7 +20,7 @@ export interface Standing {
  * and « Contester » (once), sent with the credentials just typed since the
  * account has no session (/api/account/standing).
  */
-export function RestrictedNotice({ standing, email, password, onBack }: { standing: Standing; email: string; password: string; onBack: () => void }) {
+export function RestrictedNotice({ standing, email, password, hosted, onBack }: { standing: Standing; email: string; password: string; hosted: boolean; onBack: () => void }) {
   const [writing, setWriting] = useState(false)
   const [message, setMessage] = useState("")
   const [busy, setBusy] = useState(false)
@@ -87,12 +87,19 @@ export function RestrictedNotice({ standing, email, password, onBack }: { standi
         </button>
       ) : null}
 
+      {/* The legal notice is the hosted service's; elsewhere the server is its administrator's. */}
       <p className="text-[11px] leading-relaxed text-muninn-sub">
-        Tu peux aussi écrire à l&apos;adresse indiquée dans les{" "}
-        <Link href="/legal/mentions" className="underline">
-          mentions légales
-        </Link>
-        .
+        {hosted ? (
+          <>
+            Tu peux aussi écrire à l&apos;adresse indiquée dans les{" "}
+            <Link href="/legal/mentions" className="underline">
+              mentions légales
+            </Link>
+            .
+          </>
+        ) : (
+          <>Tu peux aussi t&apos;adresser à l&apos;administrateur de ce serveur.</>
+        )}
       </p>
       <button onClick={onBack} className="text-sm text-muninn-sub hover:text-muninn-ink">
         Retour

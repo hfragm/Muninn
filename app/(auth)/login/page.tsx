@@ -29,6 +29,8 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false)
   const [bgImage, setBgImage] = useState<string | null>(null)
   const [canSignUp, setCanSignUp] = useState(false)
+  // The hosted service's legal pages, linked only there; null until the server has said.
+  const [hosted, setHosted] = useState<boolean | null>(null)
   const [standing, setStanding] = useState<Standing | null>(null)
   const [ended, setEnded] = useState(false)
   const [support, setSupport] = useState<string | null>(null)
@@ -50,8 +52,10 @@ export default function LoginPage() {
         if (data?.loginBackground) setBgImage(data.loginBackground)
         setCanSignUp(data?.mode === "multi")
         setSupport(typeof data?.support === "string" ? data.support : null)
+        // `legal.consent` is true on the hosted service only, whose texts they are.
+        setHosted(!!data?.legal?.consent)
       })
-      .catch(() => {})
+      .catch(() => setHosted(false))
   }, [])
 
   async function handleSubmit(e: React.FormEvent) {
@@ -121,7 +125,7 @@ export default function LoginPage() {
         </div>
 
         {standing ? (
-          <RestrictedNotice standing={standing} email={email} password={password} onBack={() => setStanding(null)} />
+          <RestrictedNotice standing={standing} email={email} password={password} hosted={!!hosted} onBack={() => setStanding(null)} />
         ) : (
         <form
           onSubmit={handleSubmit}
@@ -186,12 +190,15 @@ export default function LoginPage() {
           </button>
         </form>
         )}
-        <p className={`mt-6 text-center text-[11px] ${bgImage ? "text-white/60" : "text-muninn-sub"}`}>
-          <Link href="/legal/mentions" className="hover:underline">Mentions légales</Link> ·{" "}
-          <Link href="/legal/cgu" className="hover:underline">Conditions</Link> ·{" "}
-          <Link href="/legal/cgv" className="hover:underline">Vente</Link> ·{" "}
-          <Link href="/legal/confidentialite" className="hover:underline">Confidentialité</Link>
-        </p>
+        {/* Its place is kept while unknown, so the hosted page does not shift when the links arrive. */}
+        {hosted !== false && (
+          <p className={`mt-6 text-center text-[11px] ${hosted ? "" : "invisible"} ${bgImage ? "text-white/60" : "text-muninn-sub"}`}>
+            <Link href="/legal/mentions" className="hover:underline">Mentions légales</Link> ·{" "}
+            <Link href="/legal/cgu" className="hover:underline">Conditions</Link> ·{" "}
+            <Link href="/legal/cgv" className="hover:underline">Vente</Link> ·{" "}
+            <Link href="/legal/confidentialite" className="hover:underline">Confidentialité</Link>
+          </p>
+        )}
         {canSignUp && (
           <p className={`mt-5 text-center text-sm ${bgImage ? "text-white/80" : "text-muninn-sub"}`}>
             Pas encore de compte ?{" "}

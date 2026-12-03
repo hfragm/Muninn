@@ -14,6 +14,8 @@ import { CONTACT_EMAIL, legalConsentRequired, TERMS_VERSION } from "@/lib/legal"
  */
 export async function GET() {
   // `legal`: the sign-up forms show the acceptance box, and send this version back.
+  // `consent` is true on the hosted service only: the sign-in screens and the
+  // app link its legal pages only then.
   const legal = { consent: legalConsentRequired(), version: TERMS_VERSION }
   // Where a forgotten password is asked about: the hosted service's support.
   // A self-hosted server has none to give: its administrator is the way.
