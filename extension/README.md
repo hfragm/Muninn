@@ -118,4 +118,4 @@ l'extension comme une page d'événements), ajoute l'identifiant
 - `options.html` / `options.js` — serveur, connexion, autorisation optionnelle.
 - `lib/api.js` — réglages, appels au serveur, envoi des images (octets ou adresse).
 - `lib/read-page.js` — lecture de la page (même logique que le bouton « + Muninn » du site).
-- `icons/` — tirées de `public/logo-muninn-fond-blanc.png`.
+- `icons/` — tirées de l’icône de l’app (`mobile/assets/icon.png`).

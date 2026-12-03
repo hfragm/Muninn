@@ -269,7 +269,7 @@ screens.push({
   html: `
   <div class="body" style="display:flex;flex-direction:column;padding:0 28px">
     <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px">
-      <img src="../../public/logo-muninn-fond-blanc.png" alt="" style="width:210px;height:210px;margin:-30px 0 -26px" />
+      <img src="../../mobile/assets/icon.png" alt="" style="width:210px;height:210px;margin:-30px 0 -26px" />
       <p class="ink-b" style="font-size:14px;text-align:center;max-width:260px">Ta collection, construite autour de la mémoire.</p>
     </div>
     <div style="display:flex;flex-direction:column;gap:10px;padding-bottom:60px">
@@ -432,7 +432,7 @@ screens.push({
 const moreBody = (dark) => `
   <div class="body more" style="padding:0 18px">
     <div class="topbar" style="padding:4px 0 12px"><h1 class="title">Plus</h1>
-      <img src="../../public/badge-muninn.png" alt="" style="width:40px;height:40px;border-radius:10px" /></div>
+      <img src="../../mobile/assets/icon.png" alt="" style="width:40px;height:40px;border-radius:10px" /></div>
     <div class="list">
       ${[["folder","Collections","12"],["tagi","Tags","48"],["glasses","Lentilles","Soir · active"],["chart","Stats",""],["graph","Graphe",""]].map(([i, l, v]) => `<div class="li"><span class="ico">${ic(i, "s")}</span><span class="grow">${l}</span><span class="ink-c" style="font-size:13px">${v}</span><span class="ink-c">${ic("chev-r", "s")}</span></div>`).join("")}
     </div>
