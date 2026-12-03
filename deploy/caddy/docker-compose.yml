@@ -1,10 +1,13 @@
 # Adds Caddy in front of Muninn, for HTTPS with an automatic certificate.
 #
-# From the repository root, with MUNINN_DOMAIN and AUTH_URL set in .env:
+# From the folder that holds docker-compose.yml, with MUNINN_DOMAIN and
+# AUTH_URL set in .env:
 #
-#   docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.yml up -d --build
+#   docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.yml up -d
 #
-# Paths below are relative to the repository root (the first file's folder).
+# Paths below are relative to that folder (the first file's): without a clone
+# of the repository, download this file and deploy/caddy/Caddyfile into
+# deploy/caddy/ next to docker-compose.yml.
 # Guide: docs/install/docker-linux.md.
 
 services:

@@ -97,9 +97,12 @@ jobs:
           docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.yml config --quiet
           docker compose -f docker-compose.yml -f deploy/traefik/docker-compose.yml config --quiet
 
+      # Built from this commit under the name docker-compose.yml runs, so the
+      # stack below starts this image, not the published one.
       - name: Build and start
         run: |
-          docker compose up -d --build --wait --wait-timeout 180
+          docker build -t ghcr.io/hfragm/muninn:latest .
+          docker compose up -d --pull never --wait --wait-timeout 180
           curl -fsS http://localhost:3000/api/health
 
       - name: Logs

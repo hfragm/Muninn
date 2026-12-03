@@ -1,9 +1,9 @@
 # Adds Traefik in front of Muninn, with a Let's Encrypt certificate.
 #
-# From the repository root, with MUNINN_DOMAIN, ACME_EMAIL and AUTH_URL set
-# in .env:
+# From the folder that holds docker-compose.yml (this file in deploy/traefik/
+# next to it), with MUNINN_DOMAIN, ACME_EMAIL and AUTH_URL set in .env:
 #
-#   docker compose -f docker-compose.yml -f deploy/traefik/docker-compose.yml up -d --build
+#   docker compose -f docker-compose.yml -f deploy/traefik/docker-compose.yml up -d
 #
 # Already running Traefik for other services? Keep only the `muninn` part
 # below (labels and network) and use your own entry point and resolver names.

@@ -6,7 +6,8 @@ the behaviour yourself.
 
 - **With Docker Compose**, put them in `.env` next to `docker-compose.yml`
   (template: [`.env.docker.example`](../.env.docker.example)). The compose file
-  builds `DATABASE_URL` and the two secret names for you.
+  builds `DATABASE_URL` and the two secret names for you, and passes the
+  variables to the published image.
 - **Without Docker**, put them in `.env.local` (template:
   [`.env.example`](../.env.example)) or in the service's environment. `next
   start`, `npm run dev` and the maintenance scripts read `.env.local`, then
@@ -36,7 +37,7 @@ secrets (see below).
 | `MUNINN_MODE` | `single`: only the administrator, no sign-up. `multi`: anyone who reaches the server can create an account at `/register` (`lib/accounts.ts`). | `single` | `multi` |
 | `PORT` | Port the server listens on (`next start`, the standalone `server.js`). | `3000` | `8080` |
 | `HOSTNAME` | Interface the standalone server binds to. The Docker image sets `0.0.0.0`. | `localhost` *(standalone)* | `0.0.0.0` |
-| `NEXT_PUBLIC_SOURCE_URL` | Your repository, shown as the sidebar's source link (`components/Sidebar.tsx`). **Read at build time**: rebuild after changing it (Docker build argument of the same name). | the upstream repository | `https://github.com/you/muninn` |
+| `NEXT_PUBLIC_SOURCE_URL` | Your repository, shown as the source code link of the sidebar and the showcase page (`components/Sidebar.tsx`). **Read at build time**: it only counts when you build the image yourself (Docker build argument of the same name, see the `build:` lines of `docker-compose.yml`); the published image links to the upstream repository. | the upstream repository | `https://github.com/you/muninn` |
 
 ## Files on disk
 
@@ -133,6 +134,7 @@ Read by `docker-compose.yml` and the files in `deploy/`, not by Muninn:
 |---|---|---|
 | `POSTGRES_PASSWORD` | Password of the bundled PostgreSQL. Letters and digits only (it goes into a URL): `openssl rand -hex 24`. Read by PostgreSQL **only when its volume is first created**. | required |
 | `POSTGRES_USER`, `POSTGRES_DB` | User and database of the bundled PostgreSQL. | `muninn`, `muninn` |
+| `MUNINN_VERSION` | Tag of the published image `ghcr.io/hfragm/muninn` to run. `latest` follows the main branch; a release number (`0.5.6`) stays put until you change it. | `latest` |
 | `MUNINN_PORT` | Port published on the host. | `3000` |
 | `MUNINN_BIND` | Host interface the port is published on. `127.0.0.1` behind a reverse proxy on the same machine. | `0.0.0.0` |
 | `MUNINN_DOMAIN` | Domain Caddy serves and gets a certificate for (`deploy/caddy`). | required with Caddy |

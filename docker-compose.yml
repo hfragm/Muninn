@@ -1,8 +1,11 @@
-# Muninn + PostgreSQL 16, ready to run.
+# Muninn + PostgreSQL 16, ready to run, from the published image: nothing to
+# build, on amd64 and arm64 (Raspberry Pi, ARM NAS) alike.
 #
-#   cp .env.docker.example .env      # then set the three required values
-#   docker compose up -d --build
+#   cp .env.docker.example .env      # then set the required values
+#   docker compose up -d
 #   open http://localhost:3000
+#
+# Update: docker compose pull && docker compose up -d
 #
 # Every setting is read from `.env` (see .env.docker.example and
 # docs/configuration.md). Data lives in four named volumes; `docker compose
@@ -31,14 +34,18 @@ services:
     # Not published: only Muninn talks to the database.
 
   muninn:
-    # Built from this checkout. The build needs about 2 GB of memory.
-    build:
-      context: .
-      args:
-        # The sidebar's source link, written into the page at build
-        # time. Set it in .env if you deploy a modified version.
-        NEXT_PUBLIC_SOURCE_URL: ${NEXT_PUBLIC_SOURCE_URL:-}
-    image: muninn:local
+    # The published image. `latest` follows the main branch; pin a release
+    # with MUNINN_VERSION=0.5.6 in .env.
+    image: ghcr.io/hfragm/muninn:${MUNINN_VERSION:-latest}
+    # To build it from this checkout instead (a modified version), uncomment
+    # these lines and run `docker compose up -d --build`. The build needs about
+    # 2 GB of memory.
+    # build:
+    #   context: .
+    #   args:
+    #     # The sidebar's source code link, written into the page at build
+    #     # time. Set it in .env if you deploy a modified version.
+    #     NEXT_PUBLIC_SOURCE_URL: ${NEXT_PUBLIC_SOURCE_URL:-}
     restart: unless-stopped
     depends_on:
       db:
