@@ -805,7 +805,17 @@ async function fetchVideoLink(parsed: URL, favicon: Promise<string>): Promise<Fe
   return { ...base, favicon: await favicon, type: copied.video ? "video" : "link", video: copied.video, notice: copied.notice }
 }
 
-export async function fetchMeta(url: string): Promise<FetchedMeta> {
+export interface FetchMetaOptions {
+  /**
+   * Copy a link that is a video file into the video store (the default, as
+   * for a link added by hand). False keeps it a plain link: the bookmark file
+   * import reads thousands of links in the background, and must not download
+   * gigabytes for them.
+   */
+  copyVideo?: boolean
+}
+
+export async function fetchMeta(url: string, options: FetchMetaOptions = {}): Promise<FetchedMeta> {
   // The address the user typed: refused before anything is dialled if it points inside.
   const parsed = await assertPublicUrl(url)
   const faviconSource = `https://www.google.com/s2/favicons?domain=${parsed.hostname}&sz=64`
@@ -842,6 +852,9 @@ export async function fetchMeta(url: string): Promise<FetchedMeta> {
   // The URL is a video file: copied, like an upload, rather than read as a page.
   if (isVideoResponse(parsed.pathname, contentType)) {
     await res.body?.cancel().catch(() => {})
+    if (options.copyVideo === false) {
+      return { title: fileNameOf(parsed), description: null, image: null, favicon: await faviconPromise, type: "link", analysis: null, candidates: [] }
+    }
     return fetchVideoLink(parsed, faviconPromise)
   }
 
