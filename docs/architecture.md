@@ -47,9 +47,11 @@ lib/
   image-analysis.ts dominant colour + dHash + displayed size
   image-dimensions.ts background fill of image sizes (started by instrumentation.ts)
   thumbs.ts         grid thumbnails (app/api/thumb)
-  nsfw.ts           server-side NSFW exclusion
+  nsfw.ts           the NSFW gate: views, SQL filter, veil, sensitive ids
+  nsfw-lock.ts      the code and the timeout guarding « Visible » (unlock windows)
+  nsfw-sites.ts     sensitive sites and adult-site suggestions (pure; copy in mobile/src/lib/nsfwSites.ts)
   settings.ts       key/value settings store
-  nsfw-context.tsx  client-side NSFW state
+  nsfw-context.tsx  client-side NSFW state, the code dialog, the deadline
   mobile-token.ts   bearer tokens for the phone app, shared credential check
   capture.ts        /api/capture: who may call it (CORS for extensions), payload checks
   capture-image.ts  image bytes sent by a browser: decoded, cleaned, stored
@@ -78,8 +80,11 @@ The tables below, plus two junction tables (`bookmark_tags`, `bookmark_collectio
 - *visual*: `dominantColor`, `colorHue`, `colorSat`, `colorLight`, `phash`
 - *provenance*: `sourceBookmarkId` (self-referencing, nullable)
 - *attention*: `openCount`, `lastOpenedAt`, `reviewSnoozedUntil`
+- *sensitivity*: `nsfw`, the plume marked « Sensible » on its own, whatever
+  its tags and collections
 
-Indexed on `colorHue`, `sourceBookmarkId`, `createdAt`.
+Indexed on `colorHue`, `sourceBookmarkId`, `createdAt`, and partially on
+`userId` where `nsfw` is true.
 
 **`tags`** — `name` (unique), `color`, `nsfw`.
 
@@ -165,11 +170,24 @@ reading of its pages: `enrichTotal`, `enrichDone`, `enrichFailed`,
 `position` (file order), `replaceTitle` (the file had no title for it),
 `attempts`, `notBefore`, `lockedAt`.
 
+**`nsfw_sites`** — an account's sensitive sites: `userId`, `domain` (ASCII,
+punycode for international names, lower case, no `www.`), `unicode` (the same
+name as read). Unique per account and domain, cascading with the account.
+
+**`nsfw_grants`** — open « Visible » windows (`lib/nsfw-lock.ts`): `userId`,
+`tokenHash` (SHA-256 of the token the device holds, never the token),
+`authAt` (the sign-in it belongs to), `lastActiveAt`. On `users`:
+`nsfwPinHash` (scrypt, never selected by default), `nsfwPinFailures`,
+`nsfwPinLockedUntil`.
+
 **`settings`** — `key` (PK) / `value` (jsonb). Holds `nsfwEnabled`,
+`nsfwTimeout`, `nsfwSuggest`, `nsfwEscape`, `nsfwPanicPage`,
+`nsfwNeutralUrl`, `nsfwStealth`,
 `loginBackground`, `activeLensId`, `wallCollectionId` and the `s3` credential
 blob. Muninn is single-user, so there is no owner column.
 
-`tags.nsfw` and `collections.nsfw` drive the gate; tag lists are stored on lenses
+`bookmarks.nsfw`, `tags.nsfw`, `collections.nsfw` and `nsfw_sites` drive the
+gate; tag lists are stored on lenses
 **by name**, collections **by id**, because names are what you reason about for
 tags and collections get renamed.
 
@@ -197,10 +215,26 @@ them once and exposes a `ready` flag; **consumers must gate their data fetches o
 
 ### `lib/nsfw.ts` is the only gate, and it covers more than lists
 
-`excludeNsfw` adds two `NOT IN` subqueries — one for NSFW tags, one for NSFW
-collections — built from TypeORM relation metadata so junction column names stay
-correct, and on their own aliases so they never interfere with a caller's
-`leftJoinAndSelect("b.tags", "tag")`.
+A plume is **sensitive** when any of four things says so, and the four are
+always read together, never one alone:
+
+1. its own mark, `bookmarks.nsfw` (« Sensible » on the plume, the add form,
+   the capture, the phone's multi-selection; a kept share of a sensitive plume);
+2. an NSFW tag (`tags.nsfw`);
+3. an NSFW collection (`collections.nsfw`);
+4. its link on a sensitive site of its owner (`nsfw_sites`), or of the reader
+   when the plume is someone else's (a shared list, a share): the domain and
+   its subdomains on a label boundary, compared lower-cased, without trailing
+   dot, in both ASCII and Unicode spellings (`onSensitiveSite`, which mirrors
+   `lib/nsfw-sites.ts`: `notonlyfans.com` is not `onlyfans.com`).
+
+`excludeNsfw` adds the mark test and three correlated `NOT EXISTS` subqueries
+(tag, collection, site), the first two built from TypeORM relation metadata so
+junction column names stay correct, all on their own aliases so they never
+interfere with a caller's `leftJoinAndSelect("b.tags", "tag")`.
+`sensitiveIds`, `hiddenBookmarkIds` and `ownBookmarksReachNsfw` ask the same
+four questions. **A fifth source of sensitivity goes into those four
+functions, never next to them.**
 
 Doing it in SQL keeps pagination honest and stops hidden rows crossing the wire.
 
@@ -231,6 +265,88 @@ offline cache. A single plume is revealed with
 `GET /api/bookmarks/<id>?nsfw=veil&reveal=1`, an explicit act on one element.
 `/api/settings` returns the effective value plus `nsfwLockedBy` so the toggle
 can disable itself and say which lens is responsible.
+
+In the shown view, `veilBookmarks` flags each sensitive plume with
+`sensitive: true`: a plume on a sensitive site carries no tag and no mark
+that would tell a client, and the phone must still veil it before it goes to
+its offline cache.
+
+#### Where a new feature must go through
+
+- **A route returning plumes**: `resolveNsfwView` for the view, `excludeNsfw`
+  in SQL when hidden (with the reader as `viewerId` when the plumes may be
+  someone else's), `veilBookmarks` / `veilOne` on the way out. Never a
+  `WHERE tags.nsfw = false` of its own.
+- **Something shown without the plume** (a count, a cover, a name, a
+  notification, a share): the same filter, or `sensitiveIds` when it cannot
+  be a query clause. Names of NSFW tags and collections are hidden too.
+- **Anything that would show in clear**: through `resolveNsfwView` (or
+  `showAllowed` / `revealedView` from `lib/nsfw-lock.ts`), never by reading
+  `nsfwEnabled` directly: the lock has the last word.
+- **Anything that loosens the gate** (unmarking a plume, a tag, a collection
+  or a site, deleting a sensitive tag or collection, editing a sensitive
+  plume, lengthening the timeout): `mayLoosen`, 403 `{ pinRequired }`
+  otherwise, so the code cannot be walked around.
+- **A new way to create plumes** (an importer, a share target): pass `nsfw`
+  through, and offer `suggestedSite` from `lib/nsfw-sites.ts` (on the phone,
+  its copy) before saving; never ask the network to decide.
+- **Images**: a veiled card draws `/api/veil?id=…`, never `/api/thumb`, and a
+  hidden plume's image address never leaves the server.
+
+### The code and the timeout: the server decides
+
+« Visible » can be guarded by a code (4 to 6 digits, scrypt-hashed like the
+password, set, changed, removed or reset with the account's password,
+`/api/nsfw/pin`) and an inactivity timeout (5, 15, 30, 60 minutes, or never:
+`nsfwTimeout`). With either, the account is *protected*: wherever
+`resolveNsfwView` would answer `show` (the stored setting, a lens forcing it, a
+wall programme), it asks `showAllowed`, which wants an **open window** on the
+request; without one the answer is `hide`. A stale tab, a hand-written
+`?nsfw=1` or a bookmarked URL get nothing in clear.
+
+A window opens when the code is entered (`POST /api/nsfw/lock`, or the PATCH
+that switches to Visible with `pin`), or at the switch itself on an account
+with a timeout and no code. The device receives a random token: an httpOnly,
+SameSite=Lax session cookie on the web (`muninn_nsfw`, unreadable by the
+page's scripts), a value the phone keeps in memory and sends as
+`X-Muninn-Nsfw`. The table keeps its SHA-256, the `authAt` of the sign-in that
+opened it (signing out and in, or another account, cannot use it) and
+`lastActiveAt`. The window closes `nsfwTimeout` minutes after the last sign of
+life (`PATCH /api/nsfw/lock`), which clients send only while someone uses them
+(pointer, keys, touches), never on a timer of their own; on « Verrouiller »
+(`DELETE /api/nsfw/lock`); on « Masqué » or a panic, which close every window
+of the account; and when the code changes. Clients follow the deadline the
+server gives them (`nsfwLock.expiresAt`) and re-read the settings when it
+passes or when they come back to the foreground, but that is comfort: the
+server has already stopped answering in clear.
+
+With a code, `reveal=1` (a plume, a share) needs the window too (403
+`{ pinRequired }`, the client asks for the code and retries). « Voilé » and
+« Masqué » never need it: they carry nothing legible. Wrong codes are counted
+on the account (`nsfwPinFailures`): five free, then a wait that doubles from a
+minute up to a day, whatever the device. The export follows the view as well:
+not shown, it leaves sensitive plumes, NSFW tags, collections and sites out
+and says how many in `nsfwOmitted`.
+
+On the phone, the code may be kept in the secure store behind the device's
+own authentication (« Empreinte pour le code »): the finger releases the code,
+the server still checks it.
+
+### Échap ×3 and the stealth mode (web)
+
+Three presses of Échap within a second (`components/StealthGuard.tsx`, in the
+capture phase, before any dialog) cover the screen, strip every image, video
+and frame of its source, call `window.stop()`, ask the server for Masqué
+(`keepalive`; every device, every window), and **replace** the tab
+(`location.replace`) with the hidden home page or a harmless page
+(`nsfwPanicPage`, `nsfwNeutralUrl`, http/https only). Replaced, not navigated:
+the page that was open is not left as the previous page, so Back does not
+return to a sensitive plume. Older history entries cannot be erased by a page;
+they open hidden, since the server now answers Masqué. If the PATCH could not
+get through in time, the next page asks again before fetching anything
+(session storage `muninn.panic`). The stealth mode (`nsfwStealth`) keeps the
+tab's title « Muninn ». Muninn sends no browser notification. On the phone,
+the panic (shake or taps) plays this role, and also forgets the window.
 
 ### Lenses carry the scheduling, rather than a parallel system
 
@@ -441,8 +557,9 @@ A request with an invalid bearer gets a 401 from `proxy.ts` rather than the
 redirect to `/login` a browser gets.
 
 Panic mode (phone only) writes `nsfwEnabled: false` through `/api/settings`,
-so the site hides NSFW as well. On the phone it also sends `lens=none` until
-the owner unlocks, because a lens forcing NSFW on outranks `?nsfw=0`.
+so the site hides NSFW as well, and every unlock window of the account closes.
+On the phone it also forgets its own window and sends `lens=none` until the
+owner unlocks, because a lens forcing NSFW on outranks `?nsfw=0`.
 
 ### Capture: the browser reads the page, not the server
 
@@ -511,7 +628,7 @@ except where noted.
 |---|---|---|
 | `/api/bookmarks` | GET | `q`, `tag`, `type`, `collection`, `sort`, `hasImage`, `nsfw`, `hue`, `hueRange`, `minSat`, `similar`, `limit`, `offset` |
 | `/api/bookmarks` | POST | Accepts `analysis` and `sourceBookmarkId` |
-| `/api/bookmarks/[id]` | GET / PUT / DELETE | |
+| `/api/bookmarks/[id]` | GET / PUT / DELETE | PUT takes `nsfw` (« Sensible »). GET in clear adds `nsfwSite` when a sensitive site makes it sensitive; `reveal=1` in the veiled view, with a code, only inside a window (403 `{ pinRequired }`). Editing a sensitive plume with a code and no window: 403. |
 | `/api/bookmarks/[id]/open` | POST | Atomic `openCount + 1`; fire-and-forget |
 | `/api/bookmarks/review` | GET / POST | Pruning queue; POST action is `keep` or `snooze` |
 | `/api/bookmarks/discover` | GET | Random + on-this-day |
@@ -528,8 +645,8 @@ except where noted.
 | `/api/collections`, `/api/collections/[id]` | | |
 | `/api/bookmarks/[id]/share` | GET / POST | GET: `sensitive` and who it is already shared with. POST `{ recipientIds, message?, confirmSensitive? }` to accepted friends only; a sensitive plume answers 409 without `confirmSensitive`. |
 | `/api/shares` | GET | Received shares, `?box=sent` for sent ones; `nsfw` applies. |
-| `/api/shares/[id]` | GET / DELETE | Sender or recipient only (404 otherwise). `reveal=1` in the veiled view answers it in clear. DELETE unsends or dismisses; a kept copy stays. |
-| `/api/shares/[id]/keep` | POST | `{ collectionId? }` → the recipient's own copy (409 with `bookmarkId` if the link is already theirs). A sensitive original comes with the recipient's NSFW tag. |
+| `/api/shares/[id]` | GET / DELETE | Sender or recipient only (404 otherwise). `reveal=1` in the veiled view answers it in clear (with a code: inside a window, 403 `{ pinRequired }` otherwise). DELETE unsends or dismisses; a kept copy stays. |
+| `/api/shares/[id]/keep` | POST | `{ collectionId? }` → the recipient's own copy (409 with `bookmarkId` if the link is already theirs). A sensitive original's copy is marked sensitive (`nsfw`). |
 | `/api/shares/[id]/react` | POST | `{ reaction: "heart" \| "thanks" \| null }`, recipient only; notifies the sender once per share. |
 | `/api/notifications` | GET / PATCH | GET `{ items, unread }`, `?count=1` for `{ unread }` alone; `nsfw` applies. PATCH `{ ids }` or `{ all: true }` marks read. |
 | `/api/reports` | POST | `{ targetType: "share" \| "profile" \| "list", targetId, reason, details? }`. Only what the caller sees (404 otherwise); once per target (200 updates it); 429 past ten new reports or twenty sendings an hour. |
@@ -545,7 +662,10 @@ except where noted.
 | `/api/admin/accounts` | GET | Administrators only (403). `?q=` (2 characters at least) finds accounts by handle or e-mail, 20 at most; `?view=log` the `account_events` journal. |
 | `/api/admin/password-reset` | POST | Administrators only (403). `{ userId }` → `{ username, temporaryPassword }`, shown once (`no-store`). Signs the account out everywhere and sets `mustChangePassword`. 400 for one's own account. Journaled and notified. |
 | `/api/account/terms` | POST | `{ version }` accepts the current terms (hosted service only, 404 otherwise; 409 when the version moved). |
-| `/api/settings` | GET / PATCH | `nsfwEnabled`, `loginBackground`, `nsfwTags` |
+| `/api/settings` | GET / PATCH | `nsfwEnabled` (+ `pin` when the account has a code), `loginBackground`, `nsfwTags`, `nsfwCollections`, `nsfwTimeout`, `nsfwSuggest`, `nsfwEscape`, `nsfwPanicPage`, `nsfwNeutralUrl`, `nsfwStealth`. GET adds `nsfwSites`, `nsfwLock` (`pin`, `timeout`, `unlocked`, `expiresAt`) and `nsfwExpired`. A PATCH that opens a window sets the cookie (web) or returns `grant` (bearer). Loosening without a window: 403 `{ pinRequired }`. |
+| `/api/nsfw/lock` | GET / POST / PATCH / DELETE | This device's window: state; `{ pin }` opens one (429 with `Retry-After` while held back); a sign of life; « Verrouiller ». |
+| `/api/nsfw/pin` | PUT / DELETE | `{ password, pin }` sets or replaces the code, `{ password }` removes it; behind the sign-in failure counter. Every window closes. |
+| `/api/nsfw/sites` | GET / POST / DELETE | The account's sensitive sites; POST `{ domain }` (a name, an address or an international name, normalised); DELETE `?domain=` (with a code: inside a window). |
 | `/api/bookmarks/[id]/snapshot` | GET / POST | Timeline for one bookmark; POST captures now. Slow by nature — a real browser loads the page. |
 | `/api/bookmarks/colors` | GET / POST | Fingerprint coverage; POST backfills a bounded batch and returns what remains. |
 | `/api/lenses` | GET / POST / PATCH | PATCH switches the active lens; `{activeLensId: null}` returns to unfiltered. |
@@ -564,7 +684,7 @@ except where noted.
 | `/media/<name>` | GET | Serves a stored video with byte ranges. Public, like `/uploads`. |
 | `/api/mobile/token` | POST | **Unauthenticated.** `{email, password}` → `{token, expiresAt}`. Same credential check as the login form. CORS for extension origins. A suspended or banned account gets 403 `{ code: "restricted", kind, until, reason, decisionId, appealable }`. |
 | `/api/capture` | GET | `?url=` → `{ collections, tags, lists, existing }`: the pickers (lists this account can add to) and the plume already holding the link. |
-| `/api/capture` | POST | What a browser read: JSON `{ url, title?, description?, images?, collectionIds?, tagIds?, tags?, listIds?, addExistingToLists? }`, or multipart with that JSON in `payload` and image files referenced as `images: [{ url?, file: "<field>" }]`. 201 `{ bookmarkId, bookmarks, remoteImages, addedToLists }`; 409 `{ bookmarkId }`; 400 for another account's ids or an internal image address. Cookie from Muninn's origin, bearer + CORS from an extension, 403 from any other origin. Outside the proxy. |
+| `/api/capture` | POST | What a browser read: JSON `{ url, title?, description?, images?, collectionIds?, tagIds?, tags?, listIds?, addExistingToLists?, nsfw? }`, or multipart with that JSON in `payload` and image files referenced as `images: [{ url?, file: "<field>" }]`. 201 `{ bookmarkId, bookmarks, remoteImages, addedToLists }`; 409 `{ bookmarkId }`; 400 for another account's ids or an internal image address. Cookie from Muninn's origin, bearer + CORS from an extension, 403 from any other origin. Outside the proxy. |
 
 `?similar=<id>` changes the response shape: each item gains a `similarity` field
 (Hamming distance, lower is closer) and `hue`/pagination are ignored.
