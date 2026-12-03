@@ -3,12 +3,10 @@ import { getDB } from "@/lib/db"
 import { BookmarkEntity } from "@/lib/entities/bookmark.entity"
 import { CollectionEntity, type Collection } from "@/lib/entities/collection.entity"
 import { BookmarkShareEntity } from "@/lib/entities/social.entity"
-import { TagEntity } from "@/lib/entities/tag.entity"
 import { resolveNsfwView, sensitiveIds } from "@/lib/nsfw"
 import { plumeRefusal } from "@/lib/plan"
 import { currentUser, unauthorized } from "@/lib/session"
 import { shareAccess } from "@/lib/shares"
-import { nextColor } from "@/lib/utils"
 
 const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 })
 
@@ -24,9 +22,11 @@ const notFound = () => NextResponse.json({ error: "Not found" }, { status: 404 }
  * at (lib/storage-refs.ts reads bookmarks.image and .video of every account),
  * so the copy's picture survives the original, and its owner's account.
  *
- * A sensitive original stays sensitive: the copy carries the recipient's own
- * NSFW tag (« NSFW », made if they have none), or it would land in clear in
- * a library whose filter cannot know it. Hidden from the recipient (their
+ * A sensitive original stays sensitive: the copy is marked « Sensible » on
+ * its own (bookmarks.nsfw), or it would land in clear in a library whose
+ * filter cannot know it. It used to receive the recipient's NSFW tag, made
+ * for the occasion when they had none: a tag nobody asked for, which hid
+ * nothing more than the plume's own mark does now. Hidden from the recipient (their
  * view is « hide »), it cannot be kept: they cannot see it.
  *
  * The same link already in their library answers 409 with its id, as
@@ -68,8 +68,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!col) return NextResponse.json({ error: "Collection introuvable." }, { status: 400 })
     collections = [col]
   }
-  const tags = sensitive ? [await nsfwTagOf(user.id)] : []
-
   const copy = await repo.save(
     repo.create({
       userId: user.id,
@@ -88,27 +86,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       phash: original.phash ?? null,
       imageWidth: original.imageWidth ?? null,
       imageHeight: original.imageHeight ?? null,
-      tags,
+      tags: [],
       collections,
+      nsfw: sensitive,
     })
   )
   await db.getRepository(BookmarkShareEntity).update({ id: share.id }, { keptBookmarkId: copy.id })
   return NextResponse.json({ bookmarkId: copy.id }, { status: 201 })
-}
-
-/**
- * The account's NSFW tag: one already flagged (« NSFW » first), else a new
- * flagged one. A tag the person named « NSFW » but left unflagged is not
- * flagged behind their back (it would hide their other plumes): the new
- * tag takes another name.
- */
-async function nsfwTagOf(userId: string) {
-  const db = await getDB()
-  const repo = db.getRepository(TagEntity)
-  const flagged = await repo.find({ where: { userId, nsfw: true } })
-  const pick = flagged.find((t) => t.name === "NSFW") ?? flagged[0]
-  if (pick) return pick
-  const name = (await repo.existsBy({ userId, name: "NSFW" })) ? "NSFW (partages)" : "NSFW"
-  const colors = (await repo.find({ where: { userId }, select: { color: true } })).map((t) => t.color)
-  return repo.save(repo.create({ userId, name, color: nextColor(colors), nsfw: true }))
 }
