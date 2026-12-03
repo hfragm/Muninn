@@ -254,6 +254,8 @@ export async function POST(request: Request) {
     collections,
     // Provenance: which bookmark was open when this one was captured.
     sourceBookmarkId: sourceId,
+    // Marked « Sensible » from the add form or the capture (lib/nsfw.ts).
+    nsfw: body.nsfw === true,
     ...(parseAnalysis(body.analysis) ?? {}),
     ...(parsePlace(body) ?? {}),
     icon: parseIcon(body.icon) ?? null,

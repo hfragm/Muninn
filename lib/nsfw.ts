@@ -7,9 +7,11 @@ import { getSetting } from "./settings"
 /**
  * The NSFW gate.
  *
- * A bookmark is hidden when the filter is on and it carries either an NSFW-marked
- * tag or membership of an NSFW-marked collection. Collections matter because
- * marking twelve tags one by one is how people end up with a leak.
+ * A bookmark is hidden when the filter is on and it is marked sensitive on its
+ * own (`bookmarks.nsfw`), carries an NSFW-marked tag, or sits in an
+ * NSFW-marked collection. Collections matter because marking twelve tags one
+ * by one is how people end up with a leak; the plume's own mark is for the one
+ * picture that belongs nowhere sensitive.
  *
  * This is the single entry point. Every read path that can surface a bookmark —
  * lists, discover, graph, stats, the wall, collection covers, tag counts — must go
@@ -155,7 +157,8 @@ export async function activeNsfwOverride(
 }
 
 /**
- * Drop bookmarks reachable through an NSFW tag or an NSFW collection.
+ * Drop bookmarks marked sensitive themselves, or reachable through an NSFW
+ * tag or an NSFW collection.
  *
  * Filtering in SQL rather than on the client keeps pagination honest (a page of
  * 24 is 24 visible cards) and stops hidden bookmarks going over the wire.
@@ -194,6 +197,8 @@ export function excludeNsfw<T extends Bookmark>(qb: SelectQueryBuilder<T>, alias
     .where("nsfw_c.nsfw = true")
     .andWhere(`nsfw_bc.id = ${alias}.id`)
 
+  // The plume's own mark first: the cheapest test, no join.
+  qb.andWhere(`${alias}.nsfw = false`)
   qb.andWhere(`NOT EXISTS (${byTag.getQuery()})`)
   qb.andWhere(`NOT EXISTS (${byCollection.getQuery()})`)
   return qb
@@ -203,8 +208,8 @@ export function excludeNsfw<T extends Bookmark>(qb: SelectQueryBuilder<T>, alias
  * Whether `excludeNsfw` can remove anything from a query over `userId`'s own
  * bookmarks. When it is false the caller may leave the filter out.
  *
- * The filter is a no-op when none of the account's bookmarks carries an NSFW
- * tag or sits in an NSFW collection. That is asked once per request (memoised
+ * The filter is a no-op when none of the account's bookmarks is marked
+ * sensitive, carries an NSFW tag or sits in an NSFW collection. That is asked once per request (memoised
  * on the request scope, like the settings) and the answer is never kept beyond
  * it: no TTL, nothing shared between requests or accounts.
  *
@@ -250,6 +255,8 @@ async function loadOwnNsfwReachable(userId: string): Promise<boolean> {
         JOIN bookmark_collections bc ON bc."collectionsId" = c.id
         JOIN bookmarks b ON b.id = bc."bookmarksId"
         WHERE c.nsfw = true AND b."userId" = $1
+      ) OR EXISTS (
+        SELECT 1 FROM bookmarks b WHERE b.nsfw = true AND b."userId" = $1
       ) AS "reachable"`,
     [userId]
   )
@@ -271,7 +278,7 @@ export async function hiddenBookmarkIds(userId: string): Promise<Set<string>> {
     .leftJoin("b.tags", "t")
     .leftJoin("b.collections", "c")
     .where("b.userId = :userId", { userId })
-    .andWhere("(t.nsfw = true OR c.nsfw = true)")
+    .andWhere("(b.nsfw = true OR t.nsfw = true OR c.nsfw = true)")
     .getRawMany<{ id: string }>()
 
   return new Set(rows.map((r) => r.id))
@@ -294,8 +301,8 @@ export async function nsfwCollectionIds(userId: string): Promise<string[]> {
 }
 
 /**
- * Which of these bookmarks are sensitive (an NSFW tag or collection of their
- * owner). For screens that show bookmarks without their tags, such as a
+ * Which of these bookmarks are sensitive (marked themselves, or an NSFW tag or
+ * collection of their owner). For screens that show bookmarks without their tags, such as a
  * friend's plume in a shared list or a folder's preview images: the phone
  * veils them on this flag, and the owner's tags stay private.
  */
@@ -310,7 +317,7 @@ export async function sensitiveIds(ids: string[]): Promise<Set<string>> {
     .leftJoin("b.tags", "t")
     .leftJoin("b.collections", "c")
     .where("b.id IN (:...ids)", { ids })
-    .andWhere("(t.nsfw = true OR c.nsfw = true)")
+    .andWhere("(b.nsfw = true OR t.nsfw = true OR c.nsfw = true)")
     .getRawMany<{ id: string }>()
   return new Set(rows.map((r) => r.id))
 }

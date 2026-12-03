@@ -150,6 +150,9 @@ export async function PUT(
   if (place) Object.assign(bookmark, place)
   // Explicit: only assign when the key was sent, so a partial update can't null it.
   if (notes !== undefined) bookmark.notes = typeof notes === "string" ? notes : null
+  // « Sensible », this plume alone (lib/nsfw.ts). Only a real boolean: a
+  // missing or malformed value never unmarks it.
+  if (typeof body.nsfw === "boolean") bookmark.nsfw = body.nsfw
 
   const analysis = parseAnalysis(body.analysis)
   if (analysis) Object.assign(bookmark, analysis)

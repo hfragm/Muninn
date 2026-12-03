@@ -354,6 +354,7 @@ export async function POST(request: Request) {
       tags,
       collections,
       sourceBookmarkId: firstId,
+      nsfw: payload.nsfw,
       ...(s.analysis ?? {}),
     })
     await repo.save(bookmark)

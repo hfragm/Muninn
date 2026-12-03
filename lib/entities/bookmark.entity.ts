@@ -56,6 +56,12 @@ export interface Bookmark {
   colorAttempts?: number | null
   colorAttemptedAt?: Date | null
 
+  /**
+   * Marked sensitive by its owner, on its own: the gate (lib/nsfw.ts) treats it
+   * exactly like a plume with an NSFW tag or in an NSFW collection.
+   */
+  nsfw: boolean
+
   // --- provenance (see lib/provenance.ts) ---
   /** The bookmark that was open when this one was saved, if any. */
   sourceBookmarkId?: string | null
@@ -101,6 +107,8 @@ export const BookmarkEntity = new EntitySchema<Bookmark>({
     imageHeight: { type: "int", nullable: true },
     colorAttempts: { type: "int", nullable: true },
     colorAttemptedAt: { type: "timestamp", nullable: true },
+
+    nsfw: { type: "boolean", default: false },
 
     sourceBookmarkId: { type: "uuid", nullable: true },
 

@@ -128,6 +128,8 @@ export interface CapturePayload {
   listIds: string[]
   /** When the link is already a plume: put that one into `listIds` instead of answering 409. */
   addExistingToLists: boolean
+  /** Every plume of this capture marked « Sensible » on its own (lib/nsfw.ts). */
+  nsfw: boolean
 }
 
 export class PayloadError extends Error {
@@ -228,6 +230,7 @@ export function parsePayload(body: unknown, fileFields: Set<string>): CapturePay
     tags: [...new Set((tagNames as string[]).map((t) => t.trim().slice(0, 100)).filter(Boolean))],
     listIds: ids(b.listIds, "Listes"),
     addExistingToLists: b.addExistingToLists === true,
+    nsfw: b.nsfw === true,
   }
 }
 
