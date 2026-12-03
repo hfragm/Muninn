@@ -159,7 +159,7 @@ function ShareCard({
   onRemove: (id: string) => void
 }) {
   const toast = useToast()
-  const { nsfwParam } = useNsfw()
+  const { nsfwParam, ensureUnlocked } = useNsfw()
   // A veiled share fetched in clear on request; it lives only in this card's state.
   const [clear, setClear] = useState<Share | null>(null)
   const [revealing, setRevealing] = useState(false)
@@ -173,6 +173,8 @@ function ShareCard({
   const p = s.plume
 
   async function reveal() {
+    // With a code (lib/nsfw-lock.ts), it is asked first: the server refuses the reveal without it.
+    if (!(await ensureUnlocked())) return
     setRevealing(true)
     try {
       const d = await fetchJson<Share>(`/api/shares/${share.id}?nsfw=veil&reveal=1`)

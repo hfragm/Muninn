@@ -17,6 +17,7 @@ import { PageHero } from "@/components/PaperHero"
 import { PaperTitle, SECTION_TITLE as T } from "@/components/PaperTitle"
 import { Segmented } from "@/components/Segmented"
 import { SensitiveSites } from "@/components/SensitiveSites"
+import { NsfwProtection } from "@/components/NsfwProtection"
 import { CreateButtonFace } from "@/components/CreateButton"
 import { useFabStyle } from "@/lib/fab-style"
 import { longDate, MANAGE_PATH, useBilling } from "@/lib/billing-client"
@@ -319,6 +320,8 @@ export default function SettingsPage() {
                   ? "Tout est affiché."
                   : "Les plumes marquées NSFW sont masquées partout."}
           </p>
+
+          <NsfwProtection />
 
           <AnimatePresence>
             {mode === "hidden" && nsfwTags.length > 0 && (

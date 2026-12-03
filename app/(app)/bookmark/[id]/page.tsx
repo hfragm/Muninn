@@ -5,7 +5,7 @@ import { NotesEditor } from "@/components/NotesEditor"
 import { SnapshotTimeline } from "@/components/SnapshotTimeline"
 import { TagBadge } from "@/components/TagBadge"
 import { useToast } from "@/components/Toaster"
-import { fetchRevealed, useNsfw } from "@/lib/nsfw-context"
+import { fetchRevealed, LOCKED, useNsfw } from "@/lib/nsfw-context"
 import { cn } from "@/lib/utils"
 import { useDialog } from "@/lib/use-dialog"
 import { AnimatePresence, motion } from "framer-motion"
@@ -70,7 +70,7 @@ export default function BookmarkPage() {
   // header with « Supprimer » some forty Tab stops away.
   const confirmRef = useDialog(confirmDelete, () => setConfirmDelete(false))
   const [similar, setSimilar] = useState<SimilarBookmark[]>([])
-  const { nsfwParam, isVeiled, mode, ready: nsfwReady } = useNsfw()
+  const { nsfwParam, isVeiled, mode, ensureUnlocked, ready: nsfwReady } = useNsfw()
   const toast = useToast()
 
   useEffect(() => {
@@ -127,9 +127,11 @@ export default function BookmarkPage() {
   async function unveil() {
     if (!bookmark || unveiling) return
     setUnveiling(true)
-    const clear = await fetchRevealed<Bookmark>(id)
+    let clear = await fetchRevealed<Bookmark>(id)
+    // With a code: asked once, then the plume again.
+    if (clear === LOCKED) clear = (await ensureUnlocked()) ? await fetchRevealed<Bookmark>(id) : null
     setUnveiling(false)
-    if (!clear) {
+    if (!clear || clear === LOCKED) {
       toast.error("Impossible d'afficher ce contenu")
       return
     }

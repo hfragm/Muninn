@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation"
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react"
+import { NsfwPinDialog } from "@/components/NsfwPinDialog"
 
 /**
  * NSFW preferences live in Postgres — `settings.nsfwEnabled` for the master
@@ -27,6 +28,17 @@ interface NsfwState {
   nsfwSites: string[]
   /** Offer « Marquer comme sensible ? » for links on known adult sites. */
   nsfwSuggest: boolean
+  /** The code and the timeout guarding « Visible », and this browser's window (lib/nsfw-lock.ts). */
+  nsfwLock: NsfwLock
+  /** Minutes of inactivity before « Visible » closes; 0: never. */
+  nsfwTimeout: number
+}
+
+export interface NsfwLock {
+  pin: boolean
+  timeout: number
+  unlocked: boolean
+  expiresAt: string | null
 }
 
 const EMPTY: NsfwState = {
@@ -36,6 +48,8 @@ const EMPTY: NsfwState = {
   nsfwLockedBy: null,
   nsfwSites: [],
   nsfwSuggest: true,
+  nsfwLock: { pin: false, timeout: 0, unlocked: false, expiresAt: null },
+  nsfwTimeout: 0,
 }
 
 export type NsfwMode = "hidden" | "veiled" | "visible"
@@ -76,6 +90,17 @@ interface NsfwContextType extends NsfwState {
   /** Replace the sensitive sites after /api/nsfw/sites answered (it returns the list). */
   setNsfwSites: (domains: string[]) => void
   setNsfwSuggest: (v: boolean) => void
+  /**
+   * Resolves true when this browser may see sensitive content in clear (no
+   * code, or a window already open); otherwise asks for the code first.
+   */
+  ensureUnlocked: (title?: string) => Promise<boolean>
+  /** « Verrouiller »: closes this browser's window now. */
+  lockNow: () => Promise<void>
+  /** Re-reads the settings and the lock from the server. */
+  refresh: () => Promise<void>
+  /** The inactivity timeout; refused (false) when it lengthens it without a window. */
+  setNsfwTimeout: (minutes: number) => Promise<boolean>
   isNsfw: (tags: { name: string }[]) => boolean
   /**
    * A tag or collection name as it may be shown: a sensitive one reads
@@ -98,6 +123,10 @@ const NsfwContext = createContext<NsfwContextType>({
   setNsfwCollections: () => {},
   setNsfwSites: () => {},
   setNsfwSuggest: () => {},
+  ensureUnlocked: async () => false,
+  lockNow: async () => {},
+  refresh: async () => {},
+  setNsfwTimeout: async () => false,
   isNsfw: () => false,
   shownName: (_k, item) => item.name,
   ready: false,
@@ -117,6 +146,18 @@ function normalize(data: unknown): NsfwState {
         : null,
     nsfwSites: Array.isArray(d.nsfwSites) ? d.nsfwSites.filter((t): t is string => typeof t === "string") : [],
     nsfwSuggest: d.nsfwSuggest !== false,
+    nsfwLock: normalizeLock(d.nsfwLock),
+    nsfwTimeout: typeof d.nsfwTimeout === "number" ? d.nsfwTimeout : 0,
+  }
+}
+
+function normalizeLock(v: unknown): NsfwLock {
+  const l = (v ?? {}) as Record<string, unknown>
+  return {
+    pin: l.pin === true,
+    timeout: typeof l.timeout === "number" ? l.timeout : 0,
+    unlocked: l.unlocked === true,
+    expiresAt: typeof l.expiresAt === "string" ? l.expiresAt : null,
   }
 }
 
@@ -161,15 +202,127 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
     }
   }, [])
 
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/settings", { cache: "no-store" })
+      if (res.ok) setState(normalize(await res.json()))
+    } catch {
+      // Offline: keep what we have.
+    }
+  }, [])
+
+  // The code, asked by a dialog; the promise answers whoever needed it.
+  const [prompt, setPrompt] = useState<{ title: string; submit: (pin: string) => Promise<string | null>; done: (ok: boolean) => void } | null>(null)
+  const askPin = useCallback(
+    (title: string, submit: (pin: string) => Promise<string | null>) =>
+      new Promise<boolean>((resolve) => {
+        setPrompt({
+          title,
+          submit: async (pin) => {
+            const refused = await submit(pin)
+            if (!refused) {
+              setPrompt(null)
+              resolve(true)
+            }
+            return refused
+          },
+          done: (ok) => {
+            setPrompt(null)
+            resolve(ok)
+          },
+        })
+      }),
+    []
+  )
+
+  const ensureUnlocked = useCallback(
+    async (title = "Afficher le contenu sensible") => {
+      if (!state.nsfwLock.pin || state.nsfwLock.unlocked) return true
+      return askPin(title, async (pin) => {
+        const res = await fetch("/api/nsfw/lock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin }) }).catch(() => null)
+        const data = res ? await res.json().catch(() => null) : null
+        if (!res?.ok) return data?.error ?? "Code refusé."
+        setState((s) => ({ ...s, nsfwLock: normalizeLock(data) }))
+        return null
+      })
+    },
+    [askPin, state.nsfwLock.pin, state.nsfwLock.unlocked]
+  )
+
+  const lockNow = useCallback(async () => {
+    await fetch("/api/nsfw/lock", { method: "DELETE" }).catch(() => {})
+    await refresh()
+    router.refresh()
+  }, [refresh, router])
+
+  const setNsfwTimeout = useCallback(async (minutes: number) => {
+    const res = await fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nsfwTimeout: minutes }) }).catch(() => null)
+    if (!res?.ok) return false
+    setState(normalize(await res.json()))
+    return true
+  }, [])
+
+  // The deadline, kept by the server: when it passes, this tab drops back to
+  // « Masqué » at once, and the pages fetch again without the sensitive plumes.
+  useEffect(() => {
+    if (!state.nsfwLock.unlocked || !state.nsfwLock.expiresAt) return
+    const wait = Math.max(0, new Date(state.nsfwLock.expiresAt).getTime() - Date.now()) + 500
+    const timer = setTimeout(() => {
+      void refresh().then(() => router.refresh())
+    }, Math.min(wait, 2_147_000_000))
+    return () => clearTimeout(timer)
+  }, [state.nsfwLock.unlocked, state.nsfwLock.expiresAt, refresh, router])
+
+  // Signs of life: only while someone uses this tab (keys, pointer, wheel)
+  // does it tell the server to start the timeout again. A tab left open sends
+  // nothing, so its window closes. Back from the background, it asks the
+  // server where things stand (the timer may have slept).
+  const lastInput = useRef(0)
+  useEffect(() => {
+    if (!state.nsfwLock.unlocked || !state.nsfwLock.timeout) return
+    const mark = () => {
+      lastInput.current = Date.now()
+    }
+    const events = ["pointerdown", "keydown", "wheel", "touchstart", "pointermove"] as const
+    for (const e of events) window.addEventListener(e, mark, { passive: true })
+    const ping = setInterval(() => {
+      if (Date.now() - lastInput.current > 60_000) return
+      void fetch("/api/nsfw/lock", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ touch: true }) })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((lock) => {
+          if (!lock) return
+          const next = normalizeLock(lock)
+          if (!next.unlocked) void refresh().then(() => router.refresh())
+          else setState((s) => ({ ...s, nsfwLock: next }))
+        })
+        .catch(() => {})
+    }, 30_000)
+    const back = () => {
+      if (document.visibilityState === "visible") void refresh()
+    }
+    document.addEventListener("visibilitychange", back)
+    return () => {
+      for (const e of events) window.removeEventListener(e, mark)
+      clearInterval(ping)
+      document.removeEventListener("visibilitychange", back)
+    }
+  }, [state.nsfwLock.unlocked, state.nsfwLock.timeout, refresh, router])
+
   const persist = useCallback(async (patch: Partial<NsfwState>) => {
     // Optimistic so the toggle feels instant; the response is authoritative.
     setState((current) => ({ ...current, ...patch }))
     try {
-      const res = await fetch("/api/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      })
+      const send = () =>
+        fetch("/api/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        })
+      let res = await send()
+      // Unmarking with a code and no window: the code, then the same change once more.
+      if (res.status === 403 && (await res.clone().json().catch(() => null))?.pinRequired && (await ensureUnlocked("Retirer une protection"))) {
+        res = await send()
+      }
       if (!res.ok) throw new Error(`PATCH /api/settings → ${res.status}`)
       setState(normalize(await res.json()))
       // The sidebar's collections and tags come from a server component that
@@ -185,7 +338,7 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
         // Offline — leave the optimistic value; the next mount refetches.
       }
     }
-  }, [router])
+  }, [router, ensureUnlocked])
 
   const setNsfwEnabled = useCallback(
     (v: boolean) => {
@@ -233,10 +386,24 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
   const mode: NsfwMode = state.nsfwEnabled ? "visible" : veiled ? "veiled" : "hidden"
   const setMode = useCallback(
     (m: NsfwMode) => {
+      // « Visible » with a code and no window: the code first, sent with the
+      // switch; the server opens the window and answers with the new state.
+      if (m === "visible" && !state.nsfwEnabled && state.nsfwLock.pin && !state.nsfwLock.unlocked) {
+        void askPin("Afficher le contenu sensible", async (pin) => {
+          const res = await fetch("/api/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ nsfwEnabled: true, pin }) }).catch(() => null)
+          const data = res ? await res.json().catch(() => null) : null
+          if (!res?.ok) return data?.error ?? "Code refusé."
+          keepVeil(false)
+          setState(normalize(data))
+          router.refresh()
+          return null
+        })
+        return
+      }
       keepVeil(m === "veiled")
       if ((m === "visible") !== state.nsfwEnabled) persist({ nsfwEnabled: m === "visible" })
     },
-    [keepVeil, persist, state.nsfwEnabled]
+    [askPin, keepVeil, persist, router, state.nsfwEnabled, state.nsfwLock.pin, state.nsfwLock.unlocked]
   )
   const isVeiled = useCallback(
     (b: Veilable) =>
@@ -261,9 +428,10 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <NsfwContext.Provider
-      value={{ ...state, mode, setMode, nsfwParam: mode === "visible" ? "1" : mode === "veiled" ? "veil" : "0", isVeiled, setNsfwEnabled, setNsfwTags, setNsfwCollections, setNsfwSites, setNsfwSuggest, isNsfw, shownName, ready }}
+      value={{ ...state, mode, setMode, nsfwParam: mode === "visible" ? "1" : mode === "veiled" ? "veil" : "0", isVeiled, setNsfwEnabled, setNsfwTags, setNsfwCollections, setNsfwSites, setNsfwSuggest, ensureUnlocked, lockNow, refresh, setNsfwTimeout, isNsfw, shownName, ready }}
     >
       {children}
+      <NsfwPinDialog open={!!prompt} title={prompt?.title ?? ""} submit={(pin) => prompt ? prompt.submit(pin) : Promise.resolve(null)} onClose={() => prompt?.done(false)} />
     </NsfwContext.Provider>
   )
 }
@@ -279,6 +447,7 @@ export const useNsfw = () => useContext(NsfwContext)
 export function useReveal<T>(id: string) {
   const [plume, setPlume] = useState<T | null>(null)
   const wanted = useRef(false)
+  const { ensureUnlocked } = useNsfw()
   const reveal = useCallback(
     (on: boolean) => {
       wanted.current = on
@@ -286,20 +455,33 @@ export function useReveal<T>(id: string) {
         setPlume(null)
         return
       }
-      fetchRevealed<T>(id).then((b) => {
+      fetchRevealed<T>(id).then(async (b) => {
+        // With a code and no window: the code, then the hold starts again.
+        if (b === LOCKED) {
+          wanted.current = false
+          await ensureUnlocked()
+          return
+        }
         // Let go before the answer came: it is dropped, not shown.
         if (wanted.current && b) setPlume(b)
       })
     },
-    [id]
+    [id, ensureUnlocked]
   )
   return { plume, reveal }
 }
 
-/** GET one plume in clear from the veiled view. Null when it can't be had. */
-export async function fetchRevealed<T>(id: string): Promise<T | null> {
+/** What fetchRevealed answers when the server wants the code first (lib/nsfw-lock.ts). */
+export const LOCKED = Symbol("locked")
+
+/** GET one plume in clear from the veiled view. Null when it can't be had, LOCKED when the code is needed. */
+export async function fetchRevealed<T>(id: string): Promise<T | null | typeof LOCKED> {
   try {
     const res = await fetch(`/api/bookmarks/${id}?nsfw=veil&reveal=1`, { cache: "no-store" })
+    if (res.status === 403) {
+      const body = await res.json().catch(() => null)
+      return body?.pinRequired ? LOCKED : null
+    }
     if (!res.ok) return null
     const b = await res.json()
     return b && !b.error && !b.veiled ? (b as T) : null
