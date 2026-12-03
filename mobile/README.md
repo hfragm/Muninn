@@ -98,19 +98,23 @@ Android refuses an update signed with a different key.
 
 ### Build on GitHub
 
-`.github/workflows/android-apk.yml` builds the APK on GitHub's machines: run it
-from the Actions tab (the APK is in the run's artifacts), or push a tag such as
-`android-v0.2.0` to also attach it to a release. To sign it with your key, add
-these repository secrets (Settings → Secrets and variables → Actions):
+`.github/workflows/release.yml` builds the signed APK on GitHub's machines:
+run « Release » from the Actions tab. With « publish » checked, the APK is
+attached as `muninn.apk` to the release `v<version>`, which the showcase page
+links to (`MUNINN_APK_URL=…/releases/latest/download/muninn.apk`). Add these
+repository secrets first (Settings → Secrets and variables → Actions):
 
 | Secret | Value |
 |---|---|
-| `MUNINN_UPLOAD_KEYSTORE_BASE64` | `base64 -w0 muninn-upload.jks` |
+| `MUNINN_UPLOAD_KEYSTORE_BASE64` | `base64 -w0 muninn-upload.jks` (macOS: `base64 -i muninn-upload.jks`) |
 | `MUNINN_UPLOAD_STORE_PASSWORD` | the keystore password |
 | `MUNINN_UPLOAD_KEY_ALIAS` | `muninn` |
 | `MUNINN_UPLOAD_KEY_PASSWORD` | the key password |
 
-Without them the workflow still builds, signed with the debug key.
+The workflow refuses to finish without them, and refuses an APK that is not
+signed with the expected certificate (the repository variable
+`MUNINN_CERT_SHA256` if set, else the one written in the workflow): a
+debug-signed APK cannot update the installed app.
 
 ## Panic mode
 

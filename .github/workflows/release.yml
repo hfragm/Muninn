@@ -6,11 +6,25 @@
 #
 # Signing: the four MUNINN_UPLOAD_* secrets hold the dedicated release key
 # (see mobile/README.md). Every APK must be signed with the same key, or
-# phones refuse to install it over the previous version.
+# phones refuse to install it over the previous version: the build stops if
+# the APK is not signed with the expected certificate (repository variable
+# MUNINN_CERT_SHA256, else the one below).
+#
+# With « publish » checked, the APK is attached as muninn.apk to the GitHub
+# release v<version> (created if missing), which the showcase page links to
+# through MUNINN_APK_URL=.../releases/latest/download/muninn.apk.
 name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: "Attach the APK to the GitHub release v<version>"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -68,7 +82,9 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Generate the native project
-        run: npx expo prebuild -p android --clean
+        run: |
+          npx expo prebuild -p android --clean
+          printf '\norg.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\n' >> android/gradle.properties
 
       - name: Build
         working-directory: mobile/android
@@ -81,7 +97,35 @@ jobs:
           mv android/app/build/outputs/apk/release/app-release.apk "muninn-$version.apk"
           echo "name=muninn-$version.apk" >> "$GITHUB_OUTPUT"
 
+      # A debug-signed APK installs on no phone that has the real app: refuse it.
+      - name: Check the signing certificate
+        env:
+          EXPECTED: ${{ vars.MUNINN_CERT_SHA256 || '0dd6b0ece585102dc15dc0437bc35de3288e178cd8ecc0a1bf388196ae059bed' }}
+        run: |
+          signer=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner
+          certs=$("$signer" verify --print-certs "${{ steps.apk.outputs.name }}")
+          echo "$certs" | grep -E "DN|SHA-256"
+          if echo "$certs" | grep -q "CN=Android Debug"; then
+            echo "::error::The APK is signed with the debug key, not the release key."
+            exit 1
+          fi
+          if ! echo "$certs" | grep -qi "certificate SHA-256 digest: $EXPECTED"; then
+            echo "::error::The APK is not signed with the expected certificate ($EXPECTED)."
+            exit 1
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: muninn-apk
           path: mobile/${{ steps.apk.outputs.name }}
+
+      - name: Attach to the GitHub release
+        if: ${{ inputs.publish }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          cp "${{ steps.apk.outputs.name }}" muninn.apk
+          gh release view "v$version" > /dev/null 2>&1 \
+            || gh release create "v$version" --title "Muninn $version" --notes "Application Android de Muninn, version $version."
+          gh release upload "v$version" muninn.apk --clobber
