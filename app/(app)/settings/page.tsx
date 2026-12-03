@@ -16,6 +16,7 @@ import { ItemIcon } from "@/components/ItemIcon"
 import { PageHero } from "@/components/PaperHero"
 import { PaperTitle, SECTION_TITLE as T } from "@/components/PaperTitle"
 import { Segmented } from "@/components/Segmented"
+import { SensitiveSites } from "@/components/SensitiveSites"
 import { CreateButtonFace } from "@/components/CreateButton"
 import { useFabStyle } from "@/lib/fab-style"
 import { longDate, MANAGE_PATH, useBilling } from "@/lib/billing-client"
@@ -400,6 +401,8 @@ export default function SettingsPage() {
             son contenu) dans les listes, le graphe, les stats et le mur. Seul le fond
             d&apos;écran de connexion reste visible, puisque tu le choisis explicitement.
           </p>
+
+          <SensitiveSites />
         </section>
         {/* Storage serves the whole server: administrator only. */}
         {isAdmin && <StorageSettings />}
