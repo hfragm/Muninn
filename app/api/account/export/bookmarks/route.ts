@@ -36,6 +36,24 @@ export async function GET(request: Request) {
   const includeSensitive = adult && (asked === "1" ? true : asked === "0" ? false : followsView)
 
   const db = await getDB()
+  const isWeb = (u: string | null | undefined) => !!u && /^https?:\/\//i.test(u.trim())
+
+  if (searchParams.get("summary") === "1") {
+    const rows = await db.getRepository(BookmarkEntity).find({ where: { userId: user.id }, select: { id: true, url: true } })
+    const hidden = await hiddenBookmarkIds(user.id)
+    const web = rows.filter((b) => isWeb(b.url))
+    const sensitiveWeb = web.filter((b) => hidden.has(b.id)).length
+    // Before the 18+ notice nothing says that sensitive plumes exist.
+    const visible = (n: number, sensitivePart: number) => (adult ? n : n - sensitivePart)
+    return NextResponse.json({
+      withLink: visible(web.length, sensitiveWeb),
+      sensitiveWithLink: adult ? sensitiveWeb : null,
+      withoutLink: visible(rows.length - web.length, rows.filter((b) => !isWeb(b.url) && hidden.has(b.id)).length),
+      defaultIncludeSensitive: adult && followsView,
+      adult,
+    })
+  }
+
   const qb = db
     .getRepository(BookmarkEntity)
     .createQueryBuilder("b")
@@ -46,25 +64,7 @@ export async function GET(request: Request) {
     .addOrderBy("b.id", "ASC")
   if (!includeSensitive) excludeNsfw(qb, "b")
   const bookmarks = await qb.getMany()
-
-  const total = await db.getRepository(BookmarkEntity).countBy({ userId: user.id })
-  const isWeb = (u: string | null | undefined) => !!u && /^https?:\/\//i.test(u.trim())
   const links = bookmarks.filter((b) => isWeb(b.url))
-
-  if (searchParams.get("summary") === "1") {
-    const sensitive = adult ? (await hiddenBookmarkIds(user.id)).size : null
-    return NextResponse.json({
-      total,
-      exported: links.length,
-      withoutLink: bookmarks.length - links.length,
-      // Not counted for an account that has not answered the notice: it
-      // would say that some exist.
-      sensitive,
-      includeSensitive,
-      defaultIncludeSensitive: adult && followsView,
-      adult,
-    })
-  }
 
   const collections = await db.getRepository(CollectionEntity).find({ where: { userId: user.id }, order: { position: "ASC", name: "ASC" } })
   const rank = new Map(collections.map((c, i) => [c.id, i]))
