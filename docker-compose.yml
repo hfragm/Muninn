@@ -1,0 +1,97 @@
+# Muninn + PostgreSQL 16, ready to run.
+#
+#   cp .env.docker.example .env      # then set the three required values
+#   docker compose up -d --build
+#   open http://localhost:3000
+#
+# Every setting is read from `.env` (see .env.docker.example and
+# docs/configuration.md). Data lives in four named volumes; `docker compose
+# down` keeps them, `docker compose down -v` deletes them.
+#
+# Guides for each platform: docs/self-hosting.md.
+
+name: muninn
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-muninn}
+      POSTGRES_USER: ${POSTGRES_USER:-muninn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    # Not published: only Muninn talks to the database.
+
+  muninn:
+    # Built from this checkout. The build needs about 2 GB of memory.
+    build:
+      context: .
+      args:
+        # The sidebar's source link (AGPL §13), written into the page at build
+        # time. Set it in .env if you deploy a modified version.
+        NEXT_PUBLIC_SOURCE_URL: ${NEXT_PUBLIC_SOURCE_URL:-}
+    image: muninn:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # Bound to every interface by default. Behind a reverse proxy on the same
+      # machine, set MUNINN_BIND=127.0.0.1 so only the proxy reaches it.
+      - "${MUNINN_BIND:-0.0.0.0}:${MUNINN_PORT:-3000}:3000"
+    environment:
+      # Built from the values above: do not set DATABASE_URL in .env.
+      DATABASE_URL: postgres://${POSTGRES_USER:-muninn}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-muninn}
+      # Auth.js reads AUTH_SECRET, the request filter (proxy.ts) NEXTAUTH_SECRET:
+      # both get the same value.
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET in .env (openssl rand -base64 32)}
+      NEXTAUTH_SECRET: ${AUTH_SECRET}
+      AUTH_URL: ${AUTH_URL:-}
+      # Accounts
+      MUNINN_MODE: ${MUNINN_MODE:-single}
+      MUNINN_EMAIL: ${MUNINN_EMAIL:?set MUNINN_EMAIL in .env}
+      MUNINN_PASSWORD: ${MUNINN_PASSWORD:?set MUNINN_PASSWORD in .env}
+      # Object storage (optional: without it, images go to the uploads volume)
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-}
+      S3_PREFIX: ${S3_PREFIX:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-true}
+      # Page archive (optional)
+      SCREENSHOT_MODE: ${SCREENSHOT_MODE:-off}
+      SCREENSHOT_ENDPOINT: ${SCREENSHOT_ENDPOINT:-}
+      SCREENSHOT_TOKEN: ${SCREENSHOT_TOKEN:-}
+      # Moderation alerts on a multi-account server (optional)
+      MODERATION_DISCORD_WEBHOOK: ${MODERATION_DISCORD_WEBHOOK:-}
+    volumes:
+      # Images and favicons when no S3 bucket is configured.
+      - uploads:/app/public/uploads
+      # Videos sent from the phone app (MUNINN_MEDIA_DIR).
+      - media:/data/media
+      # Grid thumbnails: a cache, safe to delete.
+      - thumbs:/app/.next/cache/thumbs
+    # The image's own HEALTHCHECK (GET /api/health, 200 only when the database
+    # answers) applies; repeated here so `docker compose ps` shows it.
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get({host:'127.0.0.1',port:3000,path:'/api/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+volumes:
+  db:
+  uploads:
+  media:
+  thumbs:
