@@ -1,4 +1,5 @@
 .git
+.github
 .next
 node_modules
 .env
@@ -6,7 +7,16 @@ node_modules
 !.env.example
 public/uploads
 Dockerfile
-docker-compose.yml
-README.md
+docker-compose*.yml
+deploy
+docs
+README*.md
+# Videos stored by `npm run dev` (lib/media.ts): never bake them into an image.
+data
+# macOS metadata files left on non-APFS volumes.
+._*
+**/._*
+.DS_Store
 # The phone app is built separately; the site image never needs it.
 mobile
+extension/dist
