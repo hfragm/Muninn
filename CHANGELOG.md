@@ -46,6 +46,11 @@ one, and [back up](docs/self-hosting.md#backups).
   `docker compose pull && docker compose up -d`, and `MUNINN_VERSION` pins a
   release. Building from the source stays possible (commented `build:`
   lines). A server installed from a clone gets the new file with `git pull`.
+- On a self-hosted server, the public showcase page no longer presents the
+  hosted service: no prices, subscription, host or hosted terms there. It
+  keeps the features, the app download (the latest GitHub release by
+  default), sign-in or sign-up, and the source code link. The hosted offer
+  shows only with `MUNINN_HOSTED=1`.
 
 ## [0.5.6]
 
