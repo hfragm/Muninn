@@ -5,43 +5,41 @@ computer. For a server that stays on, prefer a Linux machine or a NAS: the
 collection is only reachable while the computer is awake.
 
 **You need:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
-(Apple silicon and Intel Macs, Windows 10/11 with the WSL 2 backend), with at
-least 4 GB of memory allotted to it (Settings → Resources), and git.
+(Apple silicon and Intel Macs, Windows 10/11 with the WSL 2 backend). Muninn
+runs from its published image, for Intel and ARM alike: nothing is built.
 
 ---
 
 ## macOS
 
 ```bash
-git clone https://github.com/hfragm/Muninn.git muninn
-cd muninn
-cp .env.docker.example .env
+mkdir muninn && cd muninn
+curl -fsSLO https://raw.githubusercontent.com/hfragm/Muninn/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/hfragm/Muninn/main/.env.docker.example
 sed -i '' "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
 sed -i '' "s|^AUTH_SECRET=.*|AUTH_SECRET=$(openssl rand -base64 32)|" .env
 open -e .env        # set MUNINN_EMAIL and MUNINN_PASSWORD, save
-docker compose up -d --build
+docker compose up -d
 ```
 
-Open <http://localhost:3000> and sign in. Apple silicon Macs build a native
+Open <http://localhost:3000> and sign in. Apple silicon Macs get the native
 ARM64 image; nothing to change.
 
 **External drives formatted exFAT or FAT:** macOS writes a `._name` file
 next to every file there. They are ignored by git and by the image build, but
-if the checkout lives on such a drive and a tool complains about a `._…`
-file, remove them with `find . -name '._*' -not -path './node_modules/*' -delete`
-(also `npm run clean`).
+if a clone of the repository lives on such a drive and a tool complains
+about a `._…` file, remove them with
+`find . -name '._*' -not -path './node_modules/*' -delete` (also
+`npm run clean`).
 
 ## Windows
 
-Use PowerShell. First make sure Git keeps Linux line endings for the files
-that run in the container (the repository enforces it with
-`.gitattributes`, but an older checkout may not have it):
+Use PowerShell:
 
 ```powershell
-git config --global core.autocrlf input
-git clone https://github.com/hfragm/Muninn.git muninn
-cd muninn
-Copy-Item .env.docker.example .env
+mkdir muninn; cd muninn
+curl.exe -fsSLO https://raw.githubusercontent.com/hfragm/Muninn/main/docker-compose.yml
+curl.exe -fsSL -o .env https://raw.githubusercontent.com/hfragm/Muninn/main/.env.docker.example
 ```
 
 Generate the two secrets with Docker itself (no OpenSSL needed):
@@ -56,14 +54,15 @@ Paste them into `POSTGRES_PASSWORD=` and `AUTH_SECRET=`, set `MUNINN_EMAIL`
 and `MUNINN_PASSWORD`, save, then:
 
 ```powershell
-docker compose up -d --build
+docker compose up -d
 ```
 
 Open <http://localhost:3000>.
 
-Clone into the Windows file system (e.g. `C:\Users\you\muninn`) or, faster
-for building, inside a WSL 2 distribution (`\\wsl$\Ubuntu\home\you\muninn`)
-and run the commands from that distribution's shell, as on Linux.
+To build the image yourself from a clone instead (a modified version), make
+Git keep Linux line endings first (`git config --global core.autocrlf
+input`), clone inside a WSL 2 distribution for a faster build, and follow
+[building the image yourself](docker-linux.md#building-the-image-yourself).
 
 ## Reaching it from your phone
 
@@ -78,12 +77,12 @@ machine that stays on.
 ```bash
 docker compose stop                # stop, keep everything
 docker compose start               # start again
-git pull && docker compose up -d --build   # update
+docker compose pull && docker compose up -d   # update
 docker compose down -v             # remove containers AND all data
 ```
 
 Data lives in Docker volumes (`muninn_db`, `muninn_uploads`, `muninn_media`,
-`muninn_thumbs`), not in the checkout folder. See [backups](../self-hosting.md#backups)
+`muninn_thumbs`), not in the `muninn` folder. See [backups](../self-hosting.md#backups)
 before removing anything.
 
 ## Without Docker (development)

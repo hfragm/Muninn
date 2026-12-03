@@ -1,37 +1,36 @@
 # NAS: Synology and Unraid
 
-Muninn has no published image yet: it is built from the source on the
-machine that runs it. Both NAS systems below can do that from the
-repository's `docker-compose.yml`. The build needs about 2 GB of free
-memory; on a NAS with less, build the image on a computer and load it (see
-[building elsewhere](#building-the-image-on-another-computer)).
+Muninn is published as a ready-made image, `ghcr.io/hfragm/muninn`, for
+x86-64 and ARM64 NAS alike: the NAS downloads it, nothing is built there. All
+it needs is the repository's `docker-compose.yml` and a `.env` file.
 
 ---
 
 ## Synology (DSM 7.2+, Container Manager)
 
 Container Manager is available on x86-64 models and some ARM64 ones (the
-Package Center shows it or not). ARM64 models are subject to the same notes
-as the [Raspberry Pi](raspberry-pi.md#will-it-build).
+Package Center shows it or not). ARM64 models run the arm64 image, as the
+[Raspberry Pi](raspberry-pi.md) does.
 
-### 1. Put the source on the NAS
+### 1. Put the two files on the NAS
 
-1. Create a shared folder for containers if you have none, e.g. `docker`.
-2. Download the source:
-   [the latest release](https://github.com/hfragm/Muninn/releases/latest) →
-   *Source code (zip)*, or the `main` branch from the repository page
-   (*Code → Download ZIP*).
-3. Unzip it into `docker/muninn` with File Station, so that
-   `docker/muninn/docker-compose.yml` exists.
+1. Create a shared folder for containers if you have none, e.g. `docker`,
+   and in it a folder `muninn`.
+2. Download
+   [`docker-compose.yml`](https://raw.githubusercontent.com/hfragm/Muninn/main/docker-compose.yml)
+   and
+   [`.env.docker.example`](https://raw.githubusercontent.com/hfragm/Muninn/main/.env.docker.example)
+   (right click → *Save link as*), and upload both into `docker/muninn` with
+   File Station.
+3. Rename `.env.docker.example` to `.env`.
 
-(With SSH enabled you can `git clone` into `/volume1/docker/muninn` instead,
-which makes updates a `git pull`.)
+(With SSH enabled you can `curl` them into `/volume1/docker/muninn` instead,
+as in the [Linux guide](docker-linux.md#2-get-muninn).)
 
 ### 2. Write the settings
 
-In `docker/muninn`, copy `.env.docker.example` to a file named `.env` and
-fill it in (Text Editor package, or over SSH). Generate the two secrets on
-your computer (`openssl rand -hex 24` and `openssl rand -base64 32`; on
+Fill in `.env` (Text Editor package, or over SSH). Generate the two secrets
+on your computer (`openssl rand -hex 24` and `openssl rand -base64 32`; on
 Windows see the [desktop guide](desktop.md#windows)).
 
 Ports 80 and 443 belong to DSM, and port 3000 may be taken by another
@@ -45,9 +44,9 @@ Container Manager → **Project** → **Create**:
 - **Path**: `docker/muninn`
 - **Source**: *Use existing docker-compose.yml*
 
-Leave the web portal option off and finish. Container Manager builds the
-image (several minutes) and starts both containers. The project's log tab
-shows the progress; `muninn-muninn-1` turns *healthy* when ready.
+Leave the web portal option off and finish. Container Manager downloads the
+images and starts both containers. The project's log tab shows the
+progress; `muninn-muninn-1` turns *healthy* when ready.
 
 Open `http://<nas>:3300` and sign in.
 
@@ -93,42 +92,43 @@ unprivileged user (uid 1000) at each start.
 
 ### Updating
 
-Replace the source with the new version (keep your `.env`; with git, `git
-pull`), then Project → muninn → **Action** → **Build** (or Clean / Build),
-and start it again. Migrations run at start.
+Container Manager → **Image**: select `ghcr.io/hfragm/muninn` and use
+**Update** when it offers one, or stop the project and run **Action** →
+**Build** (which pulls the images again), then start it. Over SSH, in the
+project folder: `docker compose pull && docker compose up -d`. Migrations
+run at start.
+
+To stay on a release rather than follow `latest`, set
+`MUNINN_VERSION=0.5.6` in `.env`, and change it when you want to update.
 
 ---
 
 ## Unraid (6.12+ / 7)
 
-Unraid's own Docker templates expect an image from a registry, which Muninn
-does not publish yet. Use the **Docker Compose Manager** plugin
-(Apps → search "Compose Manager"), which adds `docker compose` and a Compose
-section to the Docker tab.
+Use the **Docker Compose Manager** plugin (Apps → search "Compose
+Manager"), which adds `docker compose` and a Compose section to the Docker
+tab: it runs Muninn and its PostgreSQL together, as on any other server.
 
-### 1. Source and settings
+### 1. Files and settings
 
 Open the terminal (top right, `>_`):
 
 ```bash
-mkdir -p /mnt/user/appdata
-cd /mnt/user/appdata
-git clone https://github.com/hfragm/Muninn.git muninn
-cd muninn
-cp .env.docker.example .env
+mkdir -p /mnt/user/appdata/muninn
+cd /mnt/user/appdata/muninn
+curl -fsSLO https://raw.githubusercontent.com/hfragm/Muninn/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/hfragm/Muninn/main/.env.docker.example
 sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
 sed -i "s|^AUTH_SECRET=.*|AUTH_SECRET=$(openssl rand -base64 32)|" .env
 nano .env    # MUNINN_EMAIL, MUNINN_PASSWORD; MUNINN_PORT if 3000 is taken
 ```
 
-(No `git`? Download the ZIP as for Synology and unzip it there.)
-
-### 2. Build and start
+### 2. Start
 
 From the same folder:
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
 The stack then appears in the Docker tab, and Compose Manager can start and
@@ -156,23 +156,24 @@ before copying the database folder itself; a `pg_dump` needs no stop.
 ### Updating
 
 ```bash
-cd /mnt/user/appdata/muninn && git pull && docker compose up -d --build
+cd /mnt/user/appdata/muninn && docker compose pull && docker compose up -d
 ```
 
 ---
 
-## Building the image on another computer
+## Running a modified version
 
-On a computer with Docker (for an ARM64 NAS, add `--platform linux/arm64`):
+To run your own build rather than the published image, build it on a
+computer with Docker (for an ARM64 NAS, add `--platform linux/arm64`):
 
 ```bash
 git clone https://github.com/hfragm/Muninn.git muninn && cd muninn
-docker build -t muninn:local .
-docker save muninn:local | gzip > muninn-image.tar.gz
+docker build -t ghcr.io/hfragm/muninn:latest .
+docker save ghcr.io/hfragm/muninn:latest | gzip > muninn-image.tar.gz
 ```
 
 Copy `muninn-image.tar.gz` to the NAS, then load it there (Synology:
 Container Manager → **Image** → **Import** → *Add from file*; Unraid or SSH:
 `gunzip -c muninn-image.tar.gz | docker load`) and start the project
-without building (`docker compose up -d --no-build`). The compose file uses
-the image named `muninn:local` when it exists.
+without pulling (`docker compose up -d --pull never`): the compose file then
+runs the image you loaded under that name.

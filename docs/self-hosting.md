@@ -1,8 +1,10 @@
 # Self-hosting
 
 Muninn needs two things: a PostgreSQL database and somewhere to run Node.js.
-The repository ships a `docker-compose.yml` that provides both, and guides for
-the usual places to run it.
+The repository ships a `docker-compose.yml` that provides both from
+ready-made images, and guides for the usual places to run it. The Muninn
+image, `ghcr.io/hfragm/muninn`, is published for `linux/amd64` and
+`linux/arm64`: installing and updating download it, nothing is compiled.
 
 Running your own server costs nothing and limits nothing: no plan, no quota,
 no payment. The billing code exists for the hosted service and stays off
@@ -19,7 +21,7 @@ unless you configure Stripe yourself (see [what not to set](#what-not-to-set-on-
 | Dokploy | [install/dokploy.md](install/dokploy.md) | settings checked against the image; not run on Dokploy |
 | Coolify | [install/coolify.md](install/coolify.md) | settings checked against the image; not run on Coolify |
 | Synology (Container Manager), Unraid | [install/nas.md](install/nas.md) | not run on a NAS |
-| Raspberry Pi and other ARM64 boards | [install/raspberry-pi.md](install/raspberry-pi.md) | ARM64 dependencies checked; not built on Pi hardware |
+| Raspberry Pi and other ARM64 boards | [install/raspberry-pi.md](install/raspberry-pi.md) | ARM64 dependencies checked; the arm64 image not run on Pi hardware |
 | macOS and Windows (Docker Desktop) | [install/desktop.md](install/desktop.md) | commands checked on Linux; not run on macOS or Windows |
 
 Every setting is described in the [configuration reference](configuration.md).
@@ -27,16 +29,23 @@ Every setting is described in the [configuration reference](configuration.md).
 ### Quick start
 
 ```bash
-git clone https://github.com/hfragm/Muninn.git muninn && cd muninn
-cp .env.docker.example .env      # set POSTGRES_PASSWORD, AUTH_SECRET, MUNINN_EMAIL, MUNINN_PASSWORD
-docker compose up -d --build     # then open http://localhost:3000
+mkdir muninn && cd muninn
+curl -fsSLO https://raw.githubusercontent.com/hfragm/Muninn/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/hfragm/Muninn/main/.env.docker.example
+nano .env                        # set POSTGRES_PASSWORD, AUTH_SECRET, MUNINN_EMAIL, MUNINN_PASSWORD
+docker compose up -d             # then open http://localhost:3000
 ```
+
+Update with `docker compose pull && docker compose up -d`. To stay on a
+release, set `MUNINN_VERSION=0.5.6` in `.env`. To run a modified version,
+build the image from a clone: see
+[building the image yourself](install/docker-linux.md#building-the-image-yourself).
 
 ### What runs
 
 | Piece | Docker Compose | Without Docker |
 |---|---|---|
-| Muninn (Next.js standalone server, port 3000) | service `muninn`, built from the `Dockerfile`, runs as the unprivileged `node` user | `node server.js` under systemd |
+| Muninn (Next.js standalone server, port 3000) | service `muninn`, image `ghcr.io/hfragm/muninn` (built from the `Dockerfile`), runs as the unprivileged `node` user | `node server.js` under systemd |
 | PostgreSQL 16 | service `db`, volume `db` | your PostgreSQL 13+ |
 | Images and favicons | volume `uploads` → `/app/public/uploads`, or your S3 bucket | `public/uploads`, or S3 |
 | Videos from the phone app | volume `media` → `/data/media` (`MUNINN_MEDIA_DIR`) | `MUNINN_MEDIA_DIR` |
@@ -131,7 +140,7 @@ image and favicon and stores the bytes itself; that is what makes the
 collection survive the source sites going away.
 
 > Without Docker volumes (a container with no volume on `public/uploads`),
-> local images are **destroyed at every rebuild**. Mount the volume or use a
+> local images are **destroyed at every update**. Mount the volume or use a
 > bucket.
 
 ### Which provider
@@ -423,8 +432,10 @@ whole upgrade: no extra command, with Docker or without.
 
 1. Read the [CHANGELOG](../CHANGELOG.md) for the versions you skip.
 2. Back up (see above).
-3. Get the new source and rebuild: `git pull && docker compose up -d --build`
-   with Docker; [rebuild and reinstall](install/manual.md#updating) without.
+3. Get the new version: `docker compose pull && docker compose up -d` with
+   Docker (with `MUNINN_VERSION` set, change it first; if you build the image
+   yourself, `git pull && docker compose up -d --build`);
+   [rebuild and reinstall](install/manual.md#updating) without.
 4. Check `docker compose ps` (healthy) and sign in.
 
 Migrations can also be inspected or run by hand from a checkout:
@@ -630,14 +641,22 @@ container cannot change the owner of a bind-mounted folder (some network
 shares, rootless Docker, NFS with root squash). Give the folder to uid 1000
 on the host (`sudo chown -R 1000:1000 <folder>`) or use a named volume.
 
-**The image build stops at `npm ci` or at the fonts.** The build needs
+**`docker compose pull` fails with `denied` or `unauthorized`.** The image
+is public and needs no account. Old credentials for `ghcr.io` get in the
+way: `docker logout ghcr.io`, then pull again.
+
+**`no matching manifest for linux/arm/v7`.** The system is 32-bit: the image
+exists for `linux/amd64` and `linux/arm64` only. Install a 64-bit system (see
+[the Raspberry Pi guide](install/raspberry-pi.md)).
+
+**When building the image yourself, it stops at `npm ci` or at the fonts.** The build needs
 internet access to the npm registry and to Google Fonts (the fonts are
 downloaded once and served by Muninn itself). A one-off network error at the
 fonts step fails the build: run it again. `exit code: 137` means the build
 ran out of memory: give it 2 GB (swap on a small machine).
 
 **`exec /usr/local/bin/docker-entrypoint.sh: no such file or directory`.**
-The checkout has Windows line endings. Run `git config core.autocrlf input`,
+Only with an image built from a Windows checkout: it has Windows line endings. Run `git config core.autocrlf input`,
 delete the folder and clone again (see [the desktop guide](install/desktop.md#windows)).
 
 **`Bind for 0.0.0.0:3000 failed: port is already allocated`.** Another

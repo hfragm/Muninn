@@ -1,8 +1,9 @@
 # Dokploy
 
-[Dokploy](https://dokploy.com) builds and runs applications on your own
-server, with Traefik and Let's Encrypt in front. Two ways to run Muninn
-there; the first fits Dokploy best.
+[Dokploy](https://dokploy.com) runs applications on your own server, with
+Traefik and Let's Encrypt in front. Muninn is published as a ready-made
+image, `ghcr.io/hfragm/muninn` (amd64 and arm64), so Dokploy has nothing to
+build. Two ways to run it; the first fits Dokploy best.
 
 > Dokploy's interface changes between versions, so menu names may differ
 > slightly from the ones below. The settings Muninn needs do not change.
@@ -24,9 +25,8 @@ Its page shows an **Internal Connection URL** like
 
 **Create Service → Application**, name `muninn`.
 
-- **Provider**: GitHub (or *Git* with `https://github.com/hfragm/Muninn.git`),
-  branch `main`.
-- **Build Type**: *Dockerfile*, Dockerfile path `Dockerfile`, context `.`.
+- **Provider**: *Docker*, image `ghcr.io/hfragm/muninn:latest` (or a release,
+  `ghcr.io/hfragm/muninn:0.5.6`), no registry credentials.
 
 **Environment** tab:
 
@@ -39,8 +39,10 @@ MUNINN_MODE=single
 AUTH_URL=https://muninn.example.com
 ```
 
-To change the sidebar's source link of a fork, also add
-`NEXT_PUBLIC_SOURCE_URL` under **Build-time Arguments**.
+To run a modified version instead, choose **Provider** GitHub (or *Git*
+with your repository) and **Build Type** *Dockerfile* (path `Dockerfile`,
+context `.`), and add `NEXT_PUBLIC_SOURCE_URL` under **Build-time
+Arguments** for the source code link.
 
 **Advanced → Volumes / Mounts**: add three *Volume* mounts:
 
@@ -55,8 +57,8 @@ Without the first two, every image and video is lost at the next deploy.
 **Domains** tab: add `muninn.example.com`, **container port `3000`**, HTTPS
 on, certificate *Let's Encrypt*. Point the domain's DNS at the server.
 
-**Deploy.** The build log shows the image being built; then open the
-domain and sign in.
+**Deploy.** Dokploy pulls the image and starts it; then open the domain and
+sign in.
 
 Health: the image declares its own health check on `/api/health`; Dokploy's
 *Advanced → Swarm settings* can use the same path if you enable zero-downtime
@@ -64,15 +66,16 @@ deploys.
 
 ### Updating
 
-Enable **Auto Deploy** (a webhook on push) or press **Deploy** after each
-release. Migrations run at start.
+Press **Deploy** to pull the image again: with `latest`, that is the newest
+version; with a release tag, change the tag first. Migrations run at start.
 
 ## Option B: the repository's compose file
 
 **Create Service → Compose**, provider GitHub or Git as above, compose path
 `./docker-compose.yml`. In its **Environment** tab, paste the content of
 `.env.docker.example` with your values; Dokploy writes it to the `.env` the
-compose file reads.
+compose file reads. The compose file runs the published image; redeploying
+pulls it again.
 
 Two adjustments:
 

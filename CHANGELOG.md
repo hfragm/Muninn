@@ -22,6 +22,9 @@ one, and [back up](docs/self-hosting.md#backups).
 - `README.fr.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`,
   `NOTICE.md`, issue and pull request templates, Dependabot, and a CI
   workflow (type check, lint, build).
+- A ready-made image, `ghcr.io/hfragm/muninn`, for `linux/amd64` and
+  `linux/arm64`, published from `main` (`latest`) and from each release tag
+  (`0.5.6`, `0.5`).
 
 ### Fixed
 
@@ -38,6 +41,11 @@ one, and [back up](docs/self-hosting.md#backups).
 - The image installs dependencies with `npm ci`.
 - The image build context leaves out documentation, CI files and local
   videos.
+- `docker-compose.yml` runs the published image instead of building it:
+  installing takes `docker-compose.yml` and `.env`, updating
+  `docker compose pull && docker compose up -d`, and `MUNINN_VERSION` pins a
+  release. Building from the source stays possible (commented `build:`
+  lines). A server installed from a clone gets the new file with `git pull`.
 
 ## [0.5.6]
 

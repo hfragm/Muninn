@@ -69,16 +69,24 @@ Self-hosted means no plan, no quota and no payment: everything is included.
 
 ## Quick start
 
-With Docker and Docker Compose:
+With Docker and Docker Compose, two files and nothing to compile: Muninn is
+published as a ready-made image, `ghcr.io/hfragm/muninn`, for x86-64 and
+ARM64 (Raspberry Pi, ARM NAS).
 
 ```bash
-git clone https://github.com/hfragm/Muninn.git muninn && cd muninn
-cp .env.docker.example .env    # set POSTGRES_PASSWORD, AUTH_SECRET, MUNINN_EMAIL, MUNINN_PASSWORD
-docker compose up -d --build
+mkdir muninn && cd muninn
+curl -fsSLO https://raw.githubusercontent.com/hfragm/Muninn/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/hfragm/Muninn/main/.env.docker.example
+nano .env                      # set POSTGRES_PASSWORD, AUTH_SECRET, MUNINN_EMAIL, MUNINN_PASSWORD
+docker compose up -d
 ```
 
 Open <http://localhost:3000> and sign in with `MUNINN_EMAIL` and
 `MUNINN_PASSWORD`. The database schema is created automatically.
+
+Update with `docker compose pull && docker compose up -d`. To stay on a
+release, set `MUNINN_VERSION=0.5.6` in `.env`. To run a modified version,
+[build the image yourself](docs/install/docker-linux.md#building-the-image-yourself).
 
 That gives you Muninn and PostgreSQL 16 with persistent volumes. To put it on
 the internet with HTTPS, follow a guide:

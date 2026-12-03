@@ -4,10 +4,13 @@ The reference installation: a Debian or Ubuntu server, Docker Compose, and
 HTTPS through Caddy. Other distributions work the same once Docker is
 installed.
 
-**You need:** a 64-bit server (x86-64 or ARM64) with 2 GB of memory or more
-(the build needs it; Muninn itself runs in about 200 MB), 5 GB of free disk
-plus room for your images and videos, and a domain name pointing at the
-server if you want HTTPS.
+Muninn runs from its published image, `ghcr.io/hfragm/muninn`, built for
+x86-64 (`amd64`) and ARM64: nothing is compiled on your server.
+
+**You need:** a 64-bit server (x86-64 or ARM64) with 1 GB of memory or more
+(Muninn itself runs in about 200 MB, PostgreSQL in a little more), 3 GB of
+free disk plus room for your images and videos, and a domain name pointing
+at the server if you want HTTPS.
 
 ---
 
@@ -28,23 +31,23 @@ OS, Fedora and CentOS. If you prefer to add the repository by hand, follow
 
 ## 2. Get Muninn
 
-```bash
-sudo apt-get install -y git
-git clone https://github.com/hfragm/Muninn.git muninn
-cd muninn
-```
-
-To run a released version rather than the latest commit, check out its tag
-(`git tag` lists them).
-
-## 3. Configure
+Two files are enough: the compose file and the settings template.
 
 ```bash
-cp .env.docker.example .env
+mkdir muninn && cd muninn
+curl -fsSLO https://raw.githubusercontent.com/hfragm/Muninn/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/hfragm/Muninn/main/.env.docker.example
 chmod 600 .env
 ```
 
-Fill in the three required values. You can generate the secrets in place:
+A clone of the repository works the same (`git clone
+https://github.com/hfragm/Muninn.git muninn && cd muninn && cp
+.env.docker.example .env`), and is what you need to
+[build the image yourself](#building-the-image-yourself).
+
+## 3. Configure
+
+Fill in the required values in `.env`. You can generate the secrets in place:
 
 ```bash
 sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|" .env
@@ -56,6 +59,9 @@ nano .env    # set MUNINN_EMAIL and MUNINN_PASSWORD
   the first start. See [the administrator account](../self-hosting.md#the-administrator-account).
 - `MUNINN_MODE`: leave `single` for a personal server; `multi` lets anyone
   who reaches it create an account. See [accounts](../self-hosting.md#one-account-or-several).
+- `MUNINN_VERSION` (optional): the image to run. Unset, `latest`, which
+  follows the main branch; set a release number (`MUNINN_VERSION=0.5.6`) to
+  change version only when you decide to.
 
 Every other setting is optional and listed in the
 [configuration reference](../configuration.md). Do **not** set the `STRIPE_*`
@@ -64,10 +70,10 @@ variables or `MUNINN_HOSTED`: they belong to the hosted service.
 ## 4. Start
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 ```
 
-The first build takes a few minutes. Then:
+Docker downloads the images (Muninn and PostgreSQL), then starts them. Then:
 
 ```bash
 docker compose ps                        # both services "healthy"
@@ -96,10 +102,19 @@ Caddy gets and renews a Let's Encrypt certificate by itself.
    AUTH_URL=https://muninn.example.com
    ```
 
-4. Start with the Caddy overlay:
+4. Without a clone, download the overlay and its Caddyfile next to
+   `docker-compose.yml` (a clone already has them):
 
    ```bash
-   docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.yml up -d --build
+   mkdir -p deploy/caddy
+   curl -fsSL -o deploy/caddy/docker-compose.yml https://raw.githubusercontent.com/hfragm/Muninn/main/deploy/caddy/docker-compose.yml
+   curl -fsSL -o deploy/caddy/Caddyfile https://raw.githubusercontent.com/hfragm/Muninn/main/deploy/caddy/Caddyfile
+   ```
+
+5. Start with the Caddy overlay:
+
+   ```bash
+   docker compose -f docker-compose.yml -f deploy/caddy/docker-compose.yml up -d
    ```
 
 Caddy now answers on 80 and 443, and Muninn is no longer published on port
@@ -121,12 +136,12 @@ If nginx already runs on the host and serves other sites:
 
 1. In `.env`, set `MUNINN_BIND=127.0.0.1` (so port 3000 is only reachable
    from the host) and `AUTH_URL=https://muninn.example.com`, then
-   `docker compose up -d --build`.
+   `docker compose up -d`.
 2. Install the site from [`deploy/nginx/muninn.conf`](../../deploy/nginx/muninn.conf)
    and get a certificate with certbot:
 
    ```bash
-   sudo cp deploy/nginx/muninn.conf /etc/nginx/sites-available/muninn
+   sudo curl -fsSL -o /etc/nginx/sites-available/muninn https://raw.githubusercontent.com/hfragm/Muninn/main/deploy/nginx/muninn.conf
    sudo sed -i 's/muninn.example.com/your.domain/' /etc/nginx/sites-available/muninn
    sudo ln -s /etc/nginx/sites-available/muninn /etc/nginx/sites-enabled/
    sudo apt-get install -y certbot python3-certbot-nginx
@@ -141,10 +156,13 @@ headers, a 2 GB body limit for videos, and no request buffering.
 
 [`deploy/traefik/docker-compose.yml`](../../deploy/traefik/docker-compose.yml)
 adds Traefik with a Let's Encrypt resolver. Set `MUNINN_DOMAIN`,
-`ACME_EMAIL` and `AUTH_URL` in `.env`, then:
+`ACME_EMAIL` and `AUTH_URL` in `.env`, then (without a clone, download the
+overlay first):
 
 ```bash
-docker compose -f docker-compose.yml -f deploy/traefik/docker-compose.yml up -d --build
+mkdir -p deploy/traefik
+curl -fsSL -o deploy/traefik/docker-compose.yml https://raw.githubusercontent.com/hfragm/Muninn/main/deploy/traefik/docker-compose.yml
+docker compose -f docker-compose.yml -f deploy/traefik/docker-compose.yml up -d
 ```
 
 If you already run Traefik, copy only the `labels` of the `muninn` service
@@ -176,14 +194,31 @@ into your setup and attach Muninn to Traefik's network.
 
 ```bash
 cd muninn
-git pull                         # or: git fetch --tags && git checkout <tag>
-docker compose up -d --build     # add the -f options if you use an overlay
+docker compose pull              # the new image (add the -f options if you use an overlay)
+docker compose up -d             # restart on it
 docker image prune -f            # remove the previous image
 ```
 
-Database migrations run by themselves when the new version starts. Read the
-[CHANGELOG](../../CHANGELOG.md) first and take a backup before a major
-update. More in [updates](../self-hosting.md#updates).
+With `MUNINN_VERSION` set, change it in `.env` first: `pull` fetches that
+version. Database migrations run by themselves when the new version starts.
+Read the [CHANGELOG](../../CHANGELOG.md) first and take a backup before a
+major update. A release may also change `docker-compose.yml` or
+`.env.docker.example`: the CHANGELOG says so, and you download them again as
+in step 2 (keep your `.env`). More in [updates](../self-hosting.md#updates).
+
+## Building the image yourself
+
+To run a modified version, build from a clone instead of downloading the
+image. In `docker-compose.yml`, uncomment the `build:` lines of the `muninn`
+service (and set `NEXT_PUBLIC_SOURCE_URL` in `.env` to your repository, for
+the source code link), then:
+
+```bash
+docker compose up -d --build
+```
+
+The build takes a few minutes and about 2 GB of memory. To update, `git
+pull` and run the same command.
 
 ## Everyday commands
 

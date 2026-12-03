@@ -10,10 +10,14 @@ image needs have no 32-bit Alpine builds.
 
 ---
 
-## Will it build?
+## Nothing to build
 
-The image is `node:22-alpine` (multi-architecture). Its native dependencies
-all ship prebuilt `linux-arm64-musl` binaries, listed in `package-lock.json`:
+The published image `ghcr.io/hfragm/muninn` is built for `linux/arm64` as
+well as `linux/amd64`: Docker picks the right one by itself, and the Pi only
+downloads it. No compiler, no swap, no twenty-minute build.
+
+Its base is `node:22-alpine`, and its native dependencies are the prebuilt
+`linux-arm64-musl` binaries listed in `package-lock.json`:
 
 | Package | Used for | arm64 musl build |
 |---|---|---|
@@ -22,28 +26,17 @@ all ship prebuilt `linux-arm64-musl` binaries, listed in `package-lock.json`:
 | `lightningcss-linux-arm64-musl`, `@tailwindcss/oxide-linux-arm64-musl` | CSS (build only) | yes |
 
 There is no other native module (the database driver `pg` is pure
-JavaScript), so nothing is compiled from source. `postgres:16-alpine`,
-`caddy:2-alpine` and `traefik` are published for arm64 too.
+JavaScript). `postgres:16-alpine`, `caddy:2-alpine` and `traefik` are
+published for arm64 too.
 
-The binaries above are checked by name; a full build on Pi hardware has not
-been run by the maintainers yet. If you do, a note in an issue saying how it
+The arm64 image is built under emulation and has not been run on Pi
+hardware by the maintainers yet. If you do, a note in an issue saying how it
 went is welcome.
 
 ## Memory
 
-Building needs about 2 GB of memory. On a 2 GB Pi, or if the build is killed
-(`exit code: 137`), add swap first:
-
-```bash
-sudo dphys-swapfile swapoff
-sudo sed -i 's/^CONF_SWAPSIZE=.*/CONF_SWAPSIZE=2048/' /etc/dphys-swapfile
-sudo dphys-swapfile setup && sudo dphys-swapfile swapon
-```
-
-(On Ubuntu, create a swap file with `fallocate`/`mkswap`/`swapon`.) Running
-Muninn and PostgreSQL afterwards takes a few hundred MB.
-
-Expect the first build to take 10 to 20 minutes on a Pi 4, less on a Pi 5.
+Running Muninn and PostgreSQL takes a few hundred MB: a 1 GB Pi is enough,
+2 GB is comfortable.
 
 ## Storage
 
@@ -56,27 +49,30 @@ altogether.
 ## Install
 
 Then follow the [Linux guide](docker-linux.md) unchanged: install Docker,
-clone, configure `.env`, `docker compose up -d --build`, and add HTTPS with
-Caddy if the Pi is reachable from the internet.
+download `docker-compose.yml` and `.env`, configure, `docker compose up -d`,
+and add HTTPS with Caddy if the Pi is reachable from the internet. Updates
+are `docker compose pull && docker compose up -d`.
 
-## Building on another machine
+## Building it yourself
 
-To spare the Pi the build, build the arm64 image on a faster computer and
-copy it over. On that computer (Docker Desktop, or Linux with QEMU
-emulation installed):
+Only for a modified version: building on the Pi needs about 2 GB of memory
+(add swap on a 2 GB Pi, or the build is killed with `exit code: 137`) and 10
+to 20 minutes on a Pi 4. It is quicker to build the arm64 image on a faster
+computer (Docker Desktop, or Linux with QEMU emulation installed) and copy
+it over:
 
 ```bash
-docker buildx build --platform linux/arm64 -t muninn:local --load .
-docker save muninn:local | gzip > muninn-arm64.tar.gz
+docker buildx build --platform linux/arm64 -t ghcr.io/hfragm/muninn:latest --load .
+docker save ghcr.io/hfragm/muninn:latest | gzip > muninn-arm64.tar.gz
 scp muninn-arm64.tar.gz pi@raspberrypi.local:
 ```
 
-On the Pi, in the checkout:
+On the Pi, next to `docker-compose.yml`:
 
 ```bash
 gunzip -c ~/muninn-arm64.tar.gz | docker load
-docker compose up -d --no-build
+docker compose up -d --pull never
 ```
 
-`--no-build` uses the loaded `muninn:local` image instead of building. Do
-the same at each update.
+`--pull never` runs the loaded image instead of downloading the published
+one. Do the same at each update.

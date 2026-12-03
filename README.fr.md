@@ -68,16 +68,24 @@ Auto-hébergé, Muninn n'a ni offre, ni quota, ni paiement : tout est inclus.
 
 ## Démarrage rapide
 
-Avec Docker et Docker Compose :
+Avec Docker et Docker Compose, deux fichiers et rien à compiler : Muninn est
+publié en image prête à l'emploi, `ghcr.io/hfragm/muninn`, pour x86-64 et
+ARM64 (Raspberry Pi, NAS ARM).
 
 ```bash
-git clone https://github.com/hfragm/Muninn.git muninn && cd muninn
-cp .env.docker.example .env    # renseigner POSTGRES_PASSWORD, AUTH_SECRET, MUNINN_EMAIL, MUNINN_PASSWORD
-docker compose up -d --build
+mkdir muninn && cd muninn
+curl -fsSLO https://raw.githubusercontent.com/hfragm/Muninn/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/hfragm/Muninn/main/.env.docker.example
+nano .env                      # renseigner POSTGRES_PASSWORD, AUTH_SECRET, MUNINN_EMAIL, MUNINN_PASSWORD
+docker compose up -d
 ```
 
 Ouvre <http://localhost:3000> et connecte-toi avec `MUNINN_EMAIL` et
 `MUNINN_PASSWORD`. Le schéma de la base est créé automatiquement.
+
+Mise à jour : `docker compose pull && docker compose up -d`. Pour rester sur
+une version, mets `MUNINN_VERSION=0.5.6` dans `.env`. Pour faire tourner une
+version modifiée, [construis l'image toi-même](docs/install/docker-linux.md#building-the-image-yourself).
 
 Tu obtiens Muninn et PostgreSQL 16 avec des volumes persistants. Pour le
 mettre sur Internet en HTTPS, suis un guide (en anglais) :
