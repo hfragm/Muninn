@@ -13,6 +13,7 @@ import { NotificationEntity } from "./entities/notification.entity"
 import { StripeEventEntity } from "./entities/stripe-event.entity"
 import { BlockEntity, ModerationActionEntity, ReportEntity } from "./entities/moderation.entity"
 import { AccountEventEntity } from "./entities/account-event.entity"
+import { NsfwSiteEntity } from "./entities/nsfw-site.entity"
 import { migrations } from "./migrations"
 
 type PostgresConnectionOptions = Extract<DataSourceOptions, { type: "postgres" }>
@@ -56,6 +57,7 @@ export const dataSourceOptions: PostgresConnectionOptions = {
     ReportEntity,
     ModerationActionEntity,
     AccountEventEntity,
+    NsfwSiteEntity,
   ],
   extra: {
     max: 10,

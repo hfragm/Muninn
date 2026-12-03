@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     sharedWith(user.id),
   ])
   const all = [...own, ...shared.map((s) => s.list)]
-  const counts = await listCounts(db, all.map((l) => l.id), await resolveIncludeNsfw(user.id, searchParams))
+  const counts = await listCounts(db, all.map((l) => l.id), await resolveIncludeNsfw(user.id, searchParams), user.id)
   const bookmarkId = searchParams.get("bookmark")
   const member = bookmarkId ? await membership(db, bookmarkId) : null
   // How many friends each of my lists is open to, for the « partagée » badge.

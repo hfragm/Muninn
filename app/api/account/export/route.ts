@@ -8,7 +8,7 @@ import { UserEntity } from "@/lib/entities/user.entity"
 import { WallProgramEntity } from "@/lib/entities/wall-program.entity"
 import { currentUser, unauthorized } from "@/lib/session"
 import { getSettings } from "@/lib/settings"
-import { hiddenBookmarkIds, resolveNsfwView } from "@/lib/nsfw"
+import { hiddenBookmarkIds, listSensitiveSites, resolveNsfwView } from "@/lib/nsfw"
 import { In } from "typeorm"
 import { NextResponse } from "next/server"
 
@@ -78,6 +78,7 @@ export async function GET(request: Request) {
           bookmarks: bookmarks.length - keptBookmarks.length,
           tags: tags.length - keptTags.length,
           collections: collections.length - keptCollections.length,
+          sites: (await listSensitiveSites(user.id)).length,
           note: "Contenu sensible masqué : passe en « Visible » pour l'inclure dans l'export.",
         },
     bookmarks: strip(keptBookmarks).map((b) => ({
@@ -92,6 +93,8 @@ export async function GET(request: Request) {
     // left out of the file is left out of their rules too.
     lenses: strip(lenses).map((l) => ({ ...l, ...unnamed(l) })),
     wallPrograms: strip(wallPrograms).map((w) => ({ ...w, ...unnamed(w) })),
+    // The sensitive sites name what is private as surely as a tag does.
+    nsfwSites: shown ? await listSensitiveSites(user.id) : [],
   }
 
   const day = new Date().toISOString().slice(0, 10)

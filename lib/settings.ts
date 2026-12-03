@@ -15,6 +15,11 @@ export interface AppSettings {
    * else you happen to have saved.
    */
   wallCollectionId: string | null
+  /**
+   * Offer « Marquer comme sensible ? » when a plume's link is on a known adult
+   * site (lib/nsfw-sites.ts). A suggestion only: nothing is marked without a click.
+   */
+  nsfwSuggest: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -22,6 +27,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   loginBackground: null,
   activeLensId: null,
   wallCollectionId: null,
+  nsfwSuggest: true,
 }
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof AppSettings)[]

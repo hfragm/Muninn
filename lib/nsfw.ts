@@ -92,7 +92,7 @@ export function veilImageUrl(bookmarkId: string): string {
 }
 
 /** One sensitive plume reduced to what a veiled card draws. */
-export function veilBookmark<T extends { id: string; image?: string | null }>(b: T): T & { veiled: true } {
+export function veilBookmark<T extends { id: string; image?: string | null }>(b: T): T & { veiled: true; sensitive: true } {
   return {
     ...b,
     title: VEILED_TITLE,
@@ -111,27 +111,38 @@ export function veilBookmark<T extends { id: string; image?: string | null }>(b:
     tags: [],
     collections: [],
     nsfw: true,
+    sensitive: true,
     veiled: true,
   }
 }
 
 /**
- * In the veiled view, redact every sensitive plume of `list`; otherwise return
- * it unchanged. Every route that returns plumes calls this on its way out.
- * Context fields a route adds next to the plume (a list entry's `done`, a
+ * In the veiled view, redact every sensitive plume of `list`; in the shown
+ * view, flag each sensitive one with `sensitive: true` (in clear); hidden,
+ * return it unchanged. Every route that returns plumes calls this on its way
+ * out. Context fields a route adds next to the plume (a list entry's `done`, a
  * similarity score, a shared plume's owner) are kept.
+ *
+ * The flag is what lets a client treat a plume as sensitive when nothing it
+ * holds says so: a plume on a sensitive site has no NSFW tag and no mark of
+ * its own, and the phone must still veil it before it goes to its offline
+ * cache.
+ *
+ * `viewerId`: the reader, when the plumes may be another account's (their
+ * sensitive sites count too, see `onSensitiveSite`).
  */
-export async function veilBookmarks<T extends { id: string; image?: string | null }>(list: T[], view: NsfwView): Promise<T[]> {
-  if (view !== "veil" || !list.length) return list
-  const sensitive = await sensitiveIds(list.map((b) => b.id))
+export async function veilBookmarks<T extends { id: string; image?: string | null }>(list: T[], view: NsfwView, viewerId?: string): Promise<T[]> {
+  if (view === "hide" || !list.length) return list
+  const sensitive = await sensitiveIds(list.map((b) => b.id), viewerId)
   if (!sensitive.size) return list
+  if (view === "show") return list.map((b) => (sensitive.has(b.id) ? { ...b, sensitive: true } : b))
   return list.map((b) => (sensitive.has(b.id) ? veilBookmark(b) : b))
 }
 
 /** `veilBookmarks` for a single plume, or none. */
-export async function veilOne<T extends { id: string; image?: string | null }>(b: T | null | undefined, view: NsfwView): Promise<T | null> {
+export async function veilOne<T extends { id: string; image?: string | null }>(b: T | null | undefined, view: NsfwView, viewerId?: string): Promise<T | null> {
   if (!b) return null
-  return (await veilBookmarks([b], view))[0]
+  return (await veilBookmarks([b], view, viewerId))[0]
 }
 
 /**
@@ -175,9 +186,11 @@ export async function activeNsfwOverride(
  * here are `bookmarks.id`, the primary key, so the filtered set is identical.
  *
  * The subqueries still look at tags and collections of any account, as
- * before: a plume in a shared list is hidden by its owner's flags.
+ * before: a plume in a shared list is hidden by its owner's flags. Sensitive
+ * sites are the owner's, plus the reader's own when `viewerId` is given
+ * (routes that show other accounts' plumes pass it).
  */
-export function excludeNsfw<T extends Bookmark>(qb: SelectQueryBuilder<T>, alias: string) {
+export function excludeNsfw<T extends Bookmark>(qb: SelectQueryBuilder<T>, alias: string, viewerId?: string) {
   // The correlation uses the caller's bare alias: TypeORM leaves it alone in
   // the subquery (unknown there) and escapes it against the outer query when
   // the whole condition is handed to andWhere below.
@@ -201,8 +214,32 @@ export function excludeNsfw<T extends Bookmark>(qb: SelectQueryBuilder<T>, alias
   qb.andWhere(`${alias}.nsfw = false`)
   qb.andWhere(`NOT EXISTS (${byTag.getQuery()})`)
   qb.andWhere(`NOT EXISTS (${byCollection.getQuery()})`)
+  qb.andWhere(`NOT ${onSensitiveSite(alias, viewerId)}`)
   return qb
 }
+
+/**
+ * SQL: the plume `alias` has its link on a sensitive site of its owner (or
+ * of `viewerId`, the account reading it: a friend's plume on a site I
+ * declared sensitive is sensitive to me). Mirrors lib/nsfw-sites.ts: the host
+ * is taken from the link, lower-cased, trailing dot dropped, and compared
+ * with the domain and its subdomains on a label boundary, in both the ASCII
+ * and the Unicode spelling (a link may be stored in either).
+ *
+ * `strpos` first: a cheap test that rules out nearly every row before the
+ * regular expression runs.
+ *
+ * The bare `${alias}.url` / `${alias}.userId` are escaped by TypeORM against
+ * the outer query, like the correlations above.
+ */
+export function onSensitiveSite(alias: string, viewerId?: string): string {
+  const host = `lower(rtrim(substring(${alias}.url from '^[A-Za-z][A-Za-z0-9+.-]*://(?:[^/?#@]*@)?([^/?#:]+)'), '.'))`
+  const owners = viewerId && UUID.test(viewerId) ? `(${alias}.userId, '${viewerId}'::uuid)` : `(${alias}.userId)`
+  const covers = (col: string) => `(${host} = nsfw_s.${col} OR right(${host}, length(nsfw_s.${col}) + 1) = '.' || nsfw_s.${col})`
+  return `EXISTS (SELECT 1 FROM nsfw_sites nsfw_s WHERE nsfw_s."userId" IN ${owners} AND ${alias}.url IS NOT NULL AND (strpos(lower(${alias}.url), nsfw_s.domain) > 0 OR strpos(lower(${alias}.url), nsfw_s.unicode) > 0) AND (${covers("domain")} OR ${covers("unicode")}))`
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Whether `excludeNsfw` can remove anything from a query over `userId`'s own
@@ -257,6 +294,8 @@ async function loadOwnNsfwReachable(userId: string): Promise<boolean> {
         WHERE c.nsfw = true AND b."userId" = $1
       ) OR EXISTS (
         SELECT 1 FROM bookmarks b WHERE b.nsfw = true AND b."userId" = $1
+      ) OR EXISTS (
+        SELECT 1 FROM nsfw_sites s WHERE s."userId" = $1
       ) AS "reachable"`,
     [userId]
   )
@@ -278,10 +317,19 @@ export async function hiddenBookmarkIds(userId: string): Promise<Set<string>> {
     .leftJoin("b.tags", "t")
     .leftJoin("b.collections", "c")
     .where("b.userId = :userId", { userId })
-    .andWhere("(b.nsfw = true OR t.nsfw = true OR c.nsfw = true)")
+    .andWhere(`(b.nsfw = true OR t.nsfw = true OR c.nsfw = true OR ${onSensitiveSite("b")})`)
     .getRawMany<{ id: string }>()
 
   return new Set(rows.map((r) => r.id))
+}
+
+/** The account's sensitive sites, alphabetical (lib/nsfw-sites.ts). */
+export async function listSensitiveSites(userId: string): Promise<{ domain: string; unicode: string }[]> {
+  const { getDB } = await import("./db")
+  const { NsfwSiteEntity } = await import("./entities/nsfw-site.entity")
+  const db = await getDB()
+  const rows = await db.getRepository(NsfwSiteEntity).find({ where: { userId }, order: { domain: "ASC" } })
+  return rows.map((r) => ({ domain: r.domain, unicode: r.unicode }))
 }
 
 /** Names of NSFW-marked tags — used to hide the tags themselves, not just their contents. */
@@ -301,12 +349,14 @@ export async function nsfwCollectionIds(userId: string): Promise<string[]> {
 }
 
 /**
- * Which of these bookmarks are sensitive (marked themselves, or an NSFW tag or
- * collection of their owner). For screens that show bookmarks without their tags, such as a
- * friend's plume in a shared list or a folder's preview images: the phone
- * veils them on this flag, and the owner's tags stay private.
+ * Which of these bookmarks are sensitive: marked themselves, an NSFW tag or
+ * collection of their owner, or a link on a sensitive site of their owner
+ * (or of `viewerId`, the reader). For screens that show bookmarks without
+ * their tags, such as a friend's plume in a shared list or a folder's preview
+ * images: the phone veils them on this flag, and the owner's tags stay
+ * private.
  */
-export async function sensitiveIds(ids: string[]): Promise<Set<string>> {
+export async function sensitiveIds(ids: string[], viewerId?: string): Promise<Set<string>> {
   if (!ids.length) return new Set()
   const { getDB } = await import("./db")
   const db = await getDB()
@@ -317,7 +367,7 @@ export async function sensitiveIds(ids: string[]): Promise<Set<string>> {
     .leftJoin("b.tags", "t")
     .leftJoin("b.collections", "c")
     .where("b.id IN (:...ids)", { ids })
-    .andWhere("(b.nsfw = true OR t.nsfw = true OR c.nsfw = true)")
+    .andWhere(`(b.nsfw = true OR t.nsfw = true OR c.nsfw = true OR ${onSensitiveSite("b", viewerId)})`)
     .getRawMany<{ id: string }>()
   return new Set(rows.map((r) => r.id))
 }

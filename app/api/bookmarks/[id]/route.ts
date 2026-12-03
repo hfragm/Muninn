@@ -7,7 +7,8 @@ import { parseAnalysis } from "@/lib/image-analysis"
 import { mediaPath } from "@/lib/media"
 import { parseIcon } from "@/lib/icons"
 import { parsePlace } from "@/lib/place"
-import { excludeNsfw, resolveNsfwView, sensitiveIds, veilOne, type NsfwView } from "@/lib/nsfw"
+import { excludeNsfw, listSensitiveSites, resolveNsfwView, sensitiveIds, veilOne, type NsfwView } from "@/lib/nsfw"
+import { matchingSite } from "@/lib/nsfw-sites"
 import { ListItemEntity } from "@/lib/entities/list.entity"
 import { UserEntity } from "@/lib/entities/user.entity"
 import { BookmarkShareEntity } from "@/lib/entities/social.entity"
@@ -44,14 +45,20 @@ export async function GET(
   const out: NsfwView = view === "veil" && searchParams.get("reveal") === "1" ? "show" : view
 
   const bookmark = await qb.getOne()
-  if (bookmark) return NextResponse.json({ ...(await veilOne(bookmark, out)), keptFrom: await keptFrom(user.id, bookmark.id) })
+  if (bookmark) {
+    const shown = await veilOne(bookmark, out)
+    // In clear, the sensitive site that makes it sensitive, if any: the page
+    // says why the plume is sensitive when its own switch is off.
+    const site = out === "show" && bookmark.url ? matchingSite(bookmark.url, (await listSensitiveSites(user.id)).map((s) => s.domain)) : null
+    return NextResponse.json({ ...shown, ...(site ? { nsfwSite: site } : {}), keptFrom: await keptFrom(user.id, bookmark.id) })
+  }
 
   // Someone else's plume, met in a list shared with me or visible to me: read
   // only, and without what stays personal (their tags, collections, notes,
   // the place a photo was taken).
   const shared = await sharedBookmark(user.id, id, view)
   if (!shared) return NextResponse.json({ error: "Not found" }, { status: 404 })
-  return NextResponse.json(await veilOne(shared, out))
+  return NextResponse.json(await veilOne(shared, out, user.id))
 }
 
 /**
@@ -74,7 +81,7 @@ async function sharedBookmark(userId: string, id: string, view: NsfwView) {
   for (const e of entries) if (await listAccess(userId, e.listId)) { reachable = true; break }
   if (!reachable) return null
   const qb = db.getRepository(BookmarkEntity).createQueryBuilder("b").where("b.id = :id", { id })
-  if (view === "hide") excludeNsfw(qb, "b")
+  if (view === "hide") excludeNsfw(qb, "b", userId)
   const b = await qb.getOne()
   if (!b) return null
   const owner = b.userId ? await db.getRepository(UserEntity).findOne({ where: { id: b.userId } }) : null
@@ -83,7 +90,7 @@ async function sharedBookmark(userId: string, id: string, view: NsfwView) {
     favicon: b.favicon, icon: b.icon, dominantColor: b.dominantColor, createdAt: b.createdAt, updatedAt: b.updatedAt,
     tags: [], collections: [], notes: null,
     readOnly: true, owner: owner ? publicUser(owner) : null,
-    nsfw: (await sensitiveIds([b.id])).has(b.id),
+    nsfw: (await sensitiveIds([b.id], userId)).has(b.id),
   }
 }
 

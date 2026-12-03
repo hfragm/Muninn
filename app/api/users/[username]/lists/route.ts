@@ -23,7 +23,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ use
   const self = owner.id === me.id
   const levels = self ? ["public", "friends", "private"] : (await areFriends(me.id, owner.id)) ? ["public", "friends"] : ["public"]
   const lists = await db.getRepository(ListEntity).find({ where: { userId: owner.id, visibility: In(levels) }, order: { position: "ASC", createdAt: "ASC" } })
-  const counts = await listCounts(db, lists.map((l) => l.id), false)
+  const counts = await listCounts(db, lists.map((l) => l.id), false, me.id)
   return NextResponse.json(
     lists
       // Hidden by a moderator: off others' view of the profile; marked on the owner's.

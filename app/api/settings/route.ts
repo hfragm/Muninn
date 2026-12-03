@@ -4,6 +4,7 @@ import { CollectionEntity } from "@/lib/entities/collection.entity"
 import { TagEntity } from "@/lib/entities/tag.entity"
 import { isAdult } from "@/lib/accounts"
 import { resolveLens } from "@/lib/lenses"
+import { listSensitiveSites } from "@/lib/nsfw"
 import { getSettings, setSettings, type AppSettings } from "@/lib/settings"
 import { isSafeWallpaper } from "@/lib/storage"
 import { forgetWallPlaylist } from "@/lib/wall"
@@ -15,6 +16,8 @@ export interface SettingsPayload extends AppSettings {
   nsfwTags: string[]
   /** Ids of every collection flagged NSFW — derived from collections.nsfw. */
   nsfwCollections: string[]
+  /** The account's sensitive sites, ASCII (lib/nsfw-sites.ts): clients match links against them locally. */
+  nsfwSites: string[]
   /** Set when a lens is forcing the gate, so the UI can explain the locked toggle. */
   nsfwLockedBy: { lens: string; mode: "show" | "hide" } | null
   /** The lens in effect now, chosen or scheduled: the app applies its theme and shows it on the home screen. */
@@ -26,11 +29,12 @@ async function readState(userId: string): Promise<SettingsPayload> {
   // One scope for this read, so the lens shares the settings it needs. Built
   // here, after any write of the request, so nothing stale is reused.
   const scope = new URLSearchParams()
-  const [settings, nsfwTags, nsfwCollections, lens] = await Promise.all([
+  const [settings, nsfwTags, nsfwCollections, lens, sites] = await Promise.all([
     getSettings(userId, scope),
     db.getRepository(TagEntity).find({ where: { userId, nsfw: true }, order: { name: "ASC" } }),
     db.getRepository(CollectionEntity).find({ where: { userId, nsfw: true }, order: { name: "ASC" } }),
     resolveLens(userId, scope),
+    listSensitiveSites(userId),
   ])
 
   // A lens can force the gate on a schedule. Report the *effective* value so the
@@ -45,6 +49,7 @@ async function readState(userId: string): Promise<SettingsPayload> {
     nsfwEnabled: (await isAdult(userId)) && (override ? override === "show" : settings.nsfwEnabled),
     nsfwTags: nsfwTags.map((t) => t.name),
     nsfwCollections: nsfwCollections.map((c) => c.id),
+    nsfwSites: sites.map((s) => s.domain),
     nsfwLockedBy: override ? { lens: lens!.name, mode: override } : null,
     activeLens: lens ? { id: lens.id, name: lens.name, icon: lens.icon ?? null, theme: lens.theme ?? null, sort: lens.sort } : null,
   }
@@ -76,6 +81,7 @@ export async function PATCH(request: Request) {
     }
     patch.loginBackground = body.loginBackground
   }
+  if (typeof body.nsfwSuggest === "boolean") patch.nsfwSuggest = body.nsfwSuggest
   if (typeof body.wallCollectionId === "string" || body.wallCollectionId === null) {
     patch.wallCollectionId = body.wallCollectionId || null
   }

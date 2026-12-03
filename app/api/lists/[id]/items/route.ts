@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     .leftJoinAndSelect("b.tags", "tag")
     .leftJoinAndSelect("b.collections", "col")
   const view = await resolveNsfwView(user.id, searchParams)
-  if (view === "hide") excludeNsfw(qb, "b")
+  if (view === "hide") excludeNsfw(qb, "b", user.id)
 
   // Raw rows carry the entry's state; there is one per tag/collection join, so
   // index them by bookmark id.
@@ -41,7 +41,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   // Someone else's plume in a shared list: no tags or collections (theirs,
   // private), but a « nsfw » flag so the phone can still veil it.
-  const sensitive = await sensitiveIds(entities.map((b) => b.id))
+  const sensitive = await sensitiveIds(entities.map((b) => b.id), user.id)
   const items = entities
     .map((b) => {
       const mine = b.userId === user.id
@@ -60,7 +60,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
           ? new Date(z.doneAt ?? 0).getTime() - new Date(a.doneAt ?? 0).getTime()
           : new Date(z.addedAt).getTime() - new Date(a.addedAt).getTime()
     )
-  return NextResponse.json(await veilBookmarks(items, view))
+  return NextResponse.json(await veilBookmarks(items, view, user.id))
 }
 
 /** Add bookmarks: `{ bookmarkIds: [...] }`. Ones already in the list are left as they are. */

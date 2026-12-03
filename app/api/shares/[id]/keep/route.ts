@@ -44,7 +44,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const repo = db.getRepository(BookmarkEntity)
   const original = share.bookmarkId ? await repo.findOne({ where: { id: share.bookmarkId } }) : null
   if (!original) return NextResponse.json({ error: "Plume indisponible : son auteur l'a supprimée." }, { status: 410 })
-  const sensitive = (await sensitiveIds([original.id])).has(original.id)
+  const sensitive = (await sensitiveIds([original.id], user.id)).has(original.id)
   if (sensitive && (await resolveNsfwView(user.id, new URL(request.url).searchParams)) === "hide") return notFound()
 
   if (share.keptBookmarkId && (await repo.existsBy({ id: share.keptBookmarkId, userId: user.id }))) {

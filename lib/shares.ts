@@ -129,7 +129,7 @@ export async function viewShares(viewer: string, shares: BookmarkShare[], view: 
       : []
     ).map((b) => [b.id, publicFace(b)])
   )
-  const sensitive = await sensitiveIds(plumeIds)
+  const sensitive = await sensitiveIds(plumeIds, viewer)
   const keptIds = mine.filter((s) => s.recipientId === viewer && s.keptBookmarkId).map((s) => s.keptBookmarkId!)
   const kept = new Set(
     (keptIds.length ? await db.getRepository(BookmarkEntity).find({ where: { id: In(keptIds), userId: viewer }, select: { id: true } }) : []).map((b) => b.id)

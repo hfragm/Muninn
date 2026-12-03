@@ -9,7 +9,7 @@ import { excludeNsfw } from "./nsfw"
  * see: hidden NSFW bookmarks don't count, or a list would advertise entries
  * you can't open.
  */
-export async function listCounts(db: DataSource, listIds: string[], includeNsfw: boolean) {
+export async function listCounts(db: DataSource, listIds: string[], includeNsfw: boolean, viewerId?: string) {
   if (!listIds.length) return new Map<string, { todo: number; done: number }>()
   const qb = db
     .getRepository(BookmarkEntity)
@@ -21,7 +21,7 @@ export async function listCounts(db: DataSource, listIds: string[], includeNsfw:
     .addSelect("COUNT(DISTINCT b.id)", "count")
     .groupBy("li.listId")
     .addGroupBy("li.done")
-  if (!includeNsfw) excludeNsfw(qb, "b")
+  if (!includeNsfw) excludeNsfw(qb, "b", viewerId)
   const rows = await qb.getRawMany<{ listId: string; done: boolean; count: string }>()
   const counts = new Map<string, { todo: number; done: number }>()
   for (const r of rows) {
