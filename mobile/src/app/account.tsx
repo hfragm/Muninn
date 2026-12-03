@@ -7,6 +7,7 @@ import { Camera, Download, ExternalLink, Trash2, UserRound } from "lucide-react-
 import { useCallback, useEffect, useState } from "react"
 import { ActivityIndicator, Pressable, View } from "react-native"
 import { Avatar } from "@/components/Avatar"
+import { PasswordChange } from "@/components/PasswordChange"
 import { SubScreen } from "@/components/SubScreen"
 import { Text } from "@/components/Text"
 import { Button, Field, Label, List, Muted, Row, Segmented } from "@/components/ui"
@@ -203,6 +204,8 @@ export default function AccountScreen() {
         <Row label="Membre depuis" right={<Text style={{ color: palette.ink }}>{since}</Text>} />
         {account.role === "admin" ? <Row label="Rôle" right={<Text style={{ color: palette.teal, fontWeight: "700" }}>Administrateur</Text>} /> : null}
       </List>
+
+      <PasswordChange />
 
       <PlanUsage />
 

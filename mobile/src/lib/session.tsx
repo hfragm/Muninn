@@ -123,6 +123,8 @@ export function rawEndpoint(path: string): { url: string; headers: Record<string
 
 export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, headers, ...rest } = init
+  // The token this request carries: a 401 only signs out if it is still the one in use.
+  const sent = current.token
   const res = await fetch(`${current.server}${path}`, {
     ...rest,
     headers: {
@@ -133,7 +135,9 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   })
-  if (res.status === 401 && current.token) onUnauthorized()
+  // A request sent with a token that was replaced meanwhile (the password
+  // was just changed here, which revokes it) says nothing about the new one.
+  if (res.status === 401 && current.token && current.token === sent) onUnauthorized()
   const text = await res.text()
   let data: unknown = null
   try {
@@ -171,6 +175,8 @@ interface SessionContext {
   signIn: (server: string, email: string, password: string) => Promise<void>
   signUp: (server: string, input: SignUpInput) => Promise<void>
   signOut: () => Promise<void>
+  /** Swap in the token the server handed back after a password change (the old one is revoked). */
+  adoptToken: (token: string) => Promise<void>
   /** Forget everything about the account once the server has deleted it. */
   forget: () => Promise<void>
 }
@@ -229,6 +235,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     await setJSON(KEY, next)
   }
 
+  const adoptToken = useCallback(async (token: string) => {
+    const next = { ...current, token }
+    current = next
+    setState(next)
+    await setJSON(KEY, next)
+  }, [])
+
   const forget = useCallback(async () => {
     const next = { ...EMPTY, server: current.server }
     current = next
@@ -247,9 +260,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       signIn,
       signUp,
       signOut,
+      adoptToken,
       forget,
     }),
-    [ready, state, signIn, signUp, signOut, forget]
+    [ready, state, signIn, signUp, signOut, adoptToken, forget]
   )
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
