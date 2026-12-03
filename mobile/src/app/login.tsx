@@ -2,7 +2,7 @@ import { Image } from "expo-image"
 import { Cloud } from "lucide-react-native"
 import { router } from "expo-router"
 import { useState } from "react"
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native"
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, View } from "react-native"
 import { Text } from "@/components/Text"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { Button, Field, Label, Title } from "@/components/ui"
@@ -27,6 +27,21 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null)
   // Suspended or banned: the decision instead of the form.
   const [standing, setStanding] = useState<Standing | null>(null)
+  // « Mot de passe oublié ? »: null closed, else the server's support address (hosted) or none.
+  const [forgot, setForgot] = useState<{ support: string | null } | null>(null)
+
+  const toggleForgot = async () => {
+    if (forgot) return setForgot(null)
+    let support: string | null = null
+    try {
+      const res = await fetch(`${normalizeServer(server)}/api/settings/public`)
+      const data = (await res.json()) as { support?: unknown }
+      if (typeof data.support === "string") support = data.support
+    } catch {
+      // Unreachable or older server: the administrator is still the way.
+    }
+    setForgot({ support })
+  }
 
   const submit = async () => {
     setBusy(true)
@@ -96,6 +111,25 @@ export default function Login() {
           <Label style={{ marginTop: 8 }}>Mot de passe</Label>
           <Field value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" onSubmitEditing={submit} returnKeyType="go" />
           {error ? <Text style={{ color: palette.coral, fontSize: 13, marginTop: 6 }}>{error}</Text> : null}
+          <Pressable onPress={() => void toggleForgot()} hitSlop={8} accessibilityRole="button" style={{ alignSelf: "flex-start", marginLeft: 12, marginTop: 6 }}>
+            <Text style={{ color: palette.teal, fontSize: 13, fontWeight: "700" }}>Mot de passe oublié ?</Text>
+          </Pressable>
+          {forgot ? (
+            // Muninn sends no e-mail: the way back is a person.
+            <Text style={{ color: palette.sub, fontSize: 13, lineHeight: 19, marginTop: 6, marginHorizontal: 12 }}>
+              {forgot.support ? (
+                <>
+                  Muninn n&apos;envoie pas d&apos;e-mail. Écris au support depuis l&apos;adresse de ton compte :{" "}
+                  <Text style={{ color: palette.teal, fontWeight: "700" }} onPress={() => void Linking.openURL(`mailto:${forgot.support}?subject=${encodeURIComponent("Mot de passe oublié")}`)}>
+                    {forgot.support}
+                  </Text>
+                  . On te donnera un mot de passe temporaire, que tu remplaceras à la connexion.
+                </>
+              ) : (
+                "Muninn n'envoie pas d'e-mail. Demande à l'administrateur de ton serveur : il peut te définir un mot de passe temporaire depuis le site (page Modération), que tu remplaceras à la connexion."
+              )}
+            </Text>
+          ) : null}
           <Button label={busy ? "Connexion…" : "Se connecter"} onPress={submit} disabled={busy || !server || !email || !password} style={{ marginTop: 14 }} />
           <Pressable onPress={() => router.push({ pathname: "/register", params: { server } })} hitSlop={8} style={{ alignSelf: "center", marginTop: 14 }}>
             <Text style={{ color: palette.sub, fontSize: 14 }}>

@@ -31,6 +31,8 @@ export default function LoginPage() {
   const [canSignUp, setCanSignUp] = useState(false)
   const [standing, setStanding] = useState<Standing | null>(null)
   const [ended, setEnded] = useState(false)
+  const [support, setSupport] = useState<string | null>(null)
+  const [forgot, setForgot] = useState(false)
   const router = useRouter()
 
   // Sent here by the app with a session it no longer accepts: clear the cookie.
@@ -47,6 +49,7 @@ export default function LoginPage() {
       .then((data) => {
         if (data?.loginBackground) setBgImage(data.loginBackground)
         setCanSignUp(data?.mode === "multi")
+        setSupport(typeof data?.support === "string" ? data.support : null)
       })
       .catch(() => {})
   }, [])
@@ -148,6 +151,31 @@ export default function LoginPage() {
             />
           </div>
           {error && <p className="text-xs text-muninn-coral">{error}</p>}
+          <button
+            type="button"
+            onClick={() => setForgot((v) => !v)}
+            aria-expanded={forgot}
+            className="ml-3 text-xs font-bold text-muninn-teal hover:underline"
+          >
+            Mot de passe oublié ?
+          </button>
+          {forgot && (
+            /* Muninn sends no e-mail: the way back is a person. */
+            <p className="inset rounded-[18px] px-4 py-3 text-xs leading-relaxed text-muninn-ink/80" role="note">
+              {support ? (
+                <>
+                  Muninn n&apos;envoie pas d&apos;e-mail. Écris au support depuis l&apos;adresse de ton compte :{" "}
+                  <a href={`mailto:${support}?subject=${encodeURIComponent("Mot de passe oublié")}`} className="font-bold text-muninn-teal hover:underline">{support}</a>.
+                  On te donnera un mot de passe temporaire, que tu remplaceras à la connexion.
+                </>
+              ) : (
+                <>
+                  Muninn n&apos;envoie pas d&apos;e-mail. Demande à l&apos;administrateur de ton serveur : il peut te définir un mot de passe temporaire
+                  depuis la page Modération, que tu remplaceras à la connexion.
+                </>
+              )}
+            </p>
+          )}
           <button
             type="submit"
             disabled={loading}
