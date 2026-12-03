@@ -1,3 +1,8 @@
+# One Dockerfile for every architecture: node:22-alpine exists for amd64 and
+# arm64, and package-lock.json lists the musl builds of the native packages
+# (sharp, Next's compiler, Tailwind, lightningcss) for both. The published
+# image (.github/workflows/docker.yml) is built from it for linux/amd64 and
+# linux/arm64.
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -19,6 +24,10 @@ ENV NEXT_PUBLIC_SOURCE_URL=$NEXT_PUBLIC_SOURCE_URL
 RUN npm run build
 
 FROM node:22-alpine AS runner
+LABEL org.opencontainers.image.title="Muninn" \
+      org.opencontainers.image.description="Muninn, a visual memory: links, images, notes, photos and videos, found again by colour." \
+      org.opencontainers.image.source="https://github.com/hfragm/Muninn" \
+      org.opencontainers.image.licenses="PolyForm-Shield-1.0.0"
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
