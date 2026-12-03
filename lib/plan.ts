@@ -158,6 +158,10 @@ export interface Refusal {
  * /api/capture, keeping a shared plume) and by the uploads that only serve a
  * new one (a video file, a page's video), before anything is stored.
  *
+ * The bookmark file import (lib/bookmark-import.ts) is the one partial
+ * case: it reads `plumeQuota().remaining`, adds the first plumes of the
+ * file that fit, and answers this refusal when none does.
+ *
  * The message names no price: the phone app shows it as is.
  */
 export async function plumeRefusal(user: SessionUser, adding = 1): Promise<Refusal | null> {

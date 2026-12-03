@@ -10,4 +10,7 @@ export async function register() {
   // Image sizes for plumes saved before they were recorded (lib/image-dimensions.ts).
   const { startDimensionFill } = await import("./lib/image-dimensions")
   startDimensionFill()
+  // Pages of imported plumes still to read, after a restart (lib/import-queue.ts).
+  const { startImportQueue } = await import("./lib/import-queue")
+  startImportQueue()
 }
