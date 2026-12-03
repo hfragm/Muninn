@@ -96,9 +96,25 @@ imposes no terms of its own.
 | `STRIPE_WEBHOOK_SECRET` | Signing secret of the Stripe webhook (`app/api/stripe/webhook`). |
 | `STRIPE_AUTOMATIC_TAX` | `off` stops asking Stripe to compute VAT. |
 | `SITE_URL` | Read by `npm run stripe:setup` only, for the customer portal's links. |
-| `BETA_MODE` | While on, nothing is charged even with Stripe set; also changes the wording of the public showcase page. No effect on billing without Stripe. |
-| `MUNINN_HOSTED` | `1` makes every account accept the hosted service's terms of use, terms of sale and privacy policy (`lib/legal.ts`). Those texts name the hosted service's operator: they do not apply to your server. |
-| `MUNINN_APK`, `MUNINN_APK_URL`, `MUNINN_APK_VERSION` | Show an APK download button on the public showcase page (`app/bienvenue/route.ts`): a file name in `public/download/`, or an `https://` address, with the version to print. Harmless on your server if you want the button, e.g. `MUNINN_APK_URL=https://github.com/hfragm/Muninn/releases/latest/download/<file>.apk`. |
+| `BETA_MODE` | While on, nothing is charged even with Stripe set; with `MUNINN_HOSTED`, also shows the hosted plan as free on the public showcase page. No effect on billing without Stripe, nor on the showcase page without `MUNINN_HOSTED`. |
+| `MUNINN_HOSTED` | `1` makes every account accept the hosted service's terms of use, terms of sale and privacy policy (`lib/legal.ts`). Those texts name the hosted service's operator: they do not apply to your server. It also turns the public showcase page into the hosted service's offer: prices, subscription, host, links to those terms (see below). |
+| `MUNINN_APK`, `MUNINN_APK_URL`, `MUNINN_APK_VERSION` | Where the public showcase page's APK button points (`app/bienvenue/route.ts`): a file name in `public/download/`, or an `https://` address, with the version to print. Harmless on your server; without them, a self-hosted server's button opens the [latest GitHub release](https://github.com/hfragm/Muninn/releases/latest). Example: `MUNINN_APK_URL=https://github.com/hfragm/Muninn/releases/latest/download/muninn.apk`. |
+
+### The public showcase page
+
+Visitors who are not signed in see a showcase page at `/` (also at
+`/bienvenue`, `app/bienvenue/route.ts`). What it shows depends on
+`MUNINN_HOSTED`:
+
+- **Unset (your server):** a presentation of Muninn, its features, the
+  Android app to download (`MUNINN_APK*` above, else the GitHub releases), a
+  *Se connecter* or *Créer un compte* button depending on `MUNINN_MODE`, and
+  the source code link (the same as the sidebar's, `NEXT_PUBLIC_SOURCE_URL`).
+  No prices, no subscription, no hosting provider, no link to the hosted
+  service's terms.
+- **`1` (the hosted service only):** the same page with the hosted offer:
+  the plans and their prices (free while `BETA_MODE` is on), self-hosting as
+  the other option, the publisher and host, and the legal pages.
 
 The billing setup itself is described in
 [self-hosting.md](self-hosting.md#payment--hosted-service-only-off-by-default)

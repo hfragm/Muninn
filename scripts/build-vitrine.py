@@ -4,7 +4,11 @@ the template the server fills (lib/vitrine-template.ts). Re-run after editing
 the mock-up:  python3 scripts/build-vitrine.py
 
 The parts that depend on the server (beta, APK) become %%TOKENS%%, filled by
-app/bienvenue/route.ts. The reference file itself is never modified.
+app/bienvenue/route.ts. What belongs to the hosted service only (prices,
+the subscription, its host and its terms) sits between <!--hosted--> and
+<!--/hosted-->, and its self-hosted counterpart between <!--self--> and
+<!--/self-->: the route keeps one and drops the other (MUNINN_HOSTED). The
+reference file itself is never modified.
 """
 import json, pathlib, sys
 
@@ -271,6 +275,30 @@ html[data-theme="dark"] .note-glass .mono{color:var(--ink)}
 html[data-theme="dark"] .price.cloud .btn{background:#fff;color:var(--prune)}
 html[data-theme="dark"] .dl .card code{color:var(--ink)}
 </style>""")
+
+# --- Hosted service or self-hosted server ---------------------------------
+# A self-hosted server is not the hosted service: no prices, no subscription,
+# no host, no terms of the hosted service there. See app/bienvenue/route.ts.
+def hosted(old, self_hosted=""):
+    sub(old, f"<!--hosted-->{old}<!--/hosted-->" + (f"<!--self-->{self_hosted}<!--/self-->" if self_hosted else ""))
+
+sub("Une app Android, un site, un serveur à toi ou le nôtre.", "%%META_DESC%%")
+hosted('<a class="navpill" href="#tarifs">Tarifs</a>')
+sub('<a class="btn raised" href="#telecharger">Auto-héberger, gratuit</a>', '<a class="btn raised" href="#telecharger">%%HERO_ALT%%</a>')
+start, end = html.index('<section id="tarifs">'), html.index('<section id="telecharger"')
+html = html[:start] + "<!--hosted-->" + html[start:end].rstrip() + "<!--/hosted-->\n\n" + html[end:]
+hosted("<p>Oui. Auto-hébergé, elles ne quittent pas ton serveur. Sur Muninn Cloud, elles restent en France et tu peux tout exporter ou supprimer ton compte depuis l'app.</p>",
+       "<p>Oui. Elles restent sur ce serveur, et tu peux tout exporter ou supprimer ton compte depuis l'app ou le site.</p>")
+hosted("<summary>Je peux passer de l'un à l'autre ?</summary><p>Oui : exporte depuis Muninn Cloud, importe sur ton serveur, ou l'inverse.</p>",
+       "<summary>Je peux emporter ma collection ?</summary><p>Oui : exporte-la depuis les réglages, puis importe-la sur un autre serveur Muninn.</p>")
+hosted('<p style="margin-top:10px">Édité par Helptech Informatique · Hébergé par Asgard Hosting.</p>',
+       '<p style="margin-top:10px">Muninn, installé sur ce serveur par son administrateur.</p>')
+hosted('<a href="#tarifs">Tarifs</a>')
+hosted('<div><h4>Légal</h4><a href="/legal/mentions">Mentions légales</a><a href="/legal/cgu">Conditions d\'utilisation</a><a href="/legal/confidentialite">Confidentialité</a></div>')
+# Source-available, not « libre »: the column is named after what it holds.
+sub("<h4>Libre</h4>", "<h4>Code</h4>")
+# The source code link, the same as the sidebar's (NEXT_PUBLIC_SOURCE_URL).
+sub('<a href="https://github.com/hfragm/Muninn">Code source', '<a href="%%SOURCE_URL%%">Code source')
 
 out = root / "lib/vitrine-template.ts"
 out.write_text(
