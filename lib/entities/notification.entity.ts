@@ -26,6 +26,8 @@ export type NotificationType =
   | "moderation_decision"
   /** To a reporter: their report was examined (moderationId), without details about the other account. */
   | "moderation_outcome"
+  /** To the account itself: its password was changed (never says from where, nor anything else). */
+  | "password_changed"
 
 export interface Notification {
   id: string

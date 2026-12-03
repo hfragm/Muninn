@@ -243,6 +243,13 @@ async function render(rows: Notification[], userId: string, view: NsfwView): Pro
       const d = r.moderationId ? moderation.decisions.get(r.moderationId) : null
       if (!d) continue
       out.push({ ...base, text: d.outcome, target: { kind: "none" }, href: "/notifications" })
+    } else if (r.type === "password_changed") {
+      out.push({
+        ...base,
+        text: "Ton mot de passe a été changé. Tes autres sessions et l'app ont été déconnectées. Si ce n'est pas toi, préviens l'administrateur de ton serveur.",
+        target: { kind: "none" },
+        href: "/settings",
+      })
     }
   }
   return out

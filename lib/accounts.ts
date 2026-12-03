@@ -33,8 +33,13 @@ export function validateSignup(input: { email: string; username: string; passwor
   if (!EMAIL.test(input.email) || input.email.length > 254) return "Adresse e-mail invalide."
   if (!USERNAME.test(input.username))
     return "Nom d'utilisateur : 3 à 24 caractères, lettres minuscules, chiffres, point ou tiret bas."
-  if (typeof input.password !== "string" || input.password.length < 10) return "Mot de passe : 10 caractères minimum."
-  if (input.password.length > 200) return "Mot de passe trop long."
+  return validatePassword(input.password)
+}
+
+/** The rule for every new password, at sign-up and when changing it. Null when valid. */
+export function validatePassword(password: unknown): string | null {
+  if (typeof password !== "string" || password.length < 10) return "Mot de passe : 10 caractères minimum."
+  if (password.length > 200) return "Mot de passe trop long."
   return null
 }
 
