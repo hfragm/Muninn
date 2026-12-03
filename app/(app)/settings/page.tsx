@@ -3,6 +3,7 @@
 import { useNsfw } from "@/lib/nsfw-context"
 import { StorageSettings } from "@/components/StorageSettings"
 import { AccountSettings, type Account } from "@/components/AccountSettings"
+import { PasswordSettings } from "@/components/PasswordSettings"
 import { BlockedAccounts } from "@/components/BlockedAccounts"
 import { BookmarkFileSettings } from "@/components/BookmarkFileSettings"
 import { ModerationNotice } from "@/components/ModerationNotice"
@@ -159,6 +160,8 @@ export default function SettingsPage() {
         )}
 
         {account && <AccountSettings account={account} />}
+
+        {account && <PasswordSettings email={account.email} />}
 
         {/* The moderation queue, for administrators (website only). */}
         {isAdmin && (
