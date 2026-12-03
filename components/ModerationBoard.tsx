@@ -56,7 +56,7 @@ interface LogRow {
  * Sensitive content (marked sensitive by its author, or reported as sexual)
  * stays out of the page until « Afficher » is clicked, after a warning.
  */
-export function ModerationBoard({ selfId }: { selfId: string }) {
+export function ModerationBoard({ selfId, footer }: { selfId: string; footer?: React.ReactNode }) {
   const [tab, setTab] = useState<"queue" | "log">("queue")
   const [cases, setCases] = useState<Case[] | null>(null)
   const [log, setLog] = useState<LogRow[] | null>(null)
@@ -106,6 +106,7 @@ export function ModerationBoard({ selfId }: { selfId: string }) {
         ) : (
           <Journal rows={log} />
         )}
+        {footer}
       </div>
     </div>
   )

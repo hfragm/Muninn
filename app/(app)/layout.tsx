@@ -5,6 +5,7 @@ import { MobileNav } from "@/components/MobileNav"
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts"
 import { ConsentGate } from "@/components/ConsentGate"
 import { TermsGate } from "@/components/TermsGate"
+import { PasswordGate } from "@/components/PasswordGate"
 import { PlanBanner } from "@/components/PlanBanner"
 import { getDB } from "@/lib/db"
 import { BookmarkEntity } from "@/lib/entities/bookmark.entity"
@@ -98,6 +99,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <ConsentGate />
       {/* The terms to accept again (hosted service), above everything else. */}
       <TermsGate />
+      {/* A temporary password from an administrator: a new one first. */}
+      <PasswordGate />
     </div>
   )
 }
