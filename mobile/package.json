@@ -67,5 +67,5 @@
     "lint": "expo lint"
   },
   "private": true,
-  "license": "AGPL-3.0-only"
+  "license": "PolyForm-Shield-1.0.0"
 }

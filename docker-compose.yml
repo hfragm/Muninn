@@ -35,7 +35,7 @@ services:
     build:
       context: .
       args:
-        # The sidebar's source link (AGPL §13), written into the page at build
+        # The sidebar's source link, written into the page at build
         # time. Set it in .env if you deploy a modified version.
         NEXT_PUBLIC_SOURCE_URL: ${NEXT_PUBLIC_SOURCE_URL:-}
     image: muninn:local

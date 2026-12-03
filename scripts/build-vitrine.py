@@ -37,7 +37,7 @@ sub('<a class="btn primary" style="margin-top:16px;height:46px" href="#">Téléc
 sub('<a class="btn raised" style="margin-top:16px;height:46px" href="#">muninn.asgard-ht.eu</a>', '<a class="btn raised" style="margin-top:16px;height:46px" href="/login">Ouvrir Muninn</a>')
 sub("<p>Avec un compte Muninn Cloud, ouvre ta collection dans le navigateur.</p>", "<p>Avec ton compte Muninn, ouvre ta collection dans le navigateur.</p>")
 sub('<a href="#">Mentions légales</a><a href="#">CGU</a><a href="#">Confidentialité</a>', '<a href="/legal/mentions">Mentions légales</a><a href="/legal/cgu">Conditions d\'utilisation</a><a href="/legal/confidentialite">Confidentialité</a>')
-sub('<a href="#">Code source (AGPL)</a>', '<a href="https://github.com/hfragm/muninn">Code source (AGPL)</a>')
+sub('<a href="#">Code source (PolyForm Shield)</a>', '<a href="https://github.com/hfragm/Muninn">Code source (PolyForm Shield)</a>')
 sub('<a href="#">Lucide · Iconoir</a>', '<a href="https://lucide.dev">Lucide</a><a href="https://iconoir.com">Iconoir</a>')
 # A bigger hero title: the text column takes more of the width and the
 # papercut word runs a little past it, toward the phones.

@@ -1,7 +1,7 @@
 # Third-party notices
 
-Muninn is licensed under the GNU Affero General Public License v3 (see
-[LICENSE](LICENSE)). It includes or redistributes the following works, each
+Muninn is source-available under the PolyForm Shield License 1.0.0 (see
+[LICENSE](LICENSE)). Required Notice: Copyright Helptech Informatique (https://helptech-info.fr). It includes or redistributes the following works, each
 under its own licence.
 
 ## Icons and emoji data

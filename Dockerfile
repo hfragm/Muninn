@@ -10,7 +10,7 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-# The sidebar's AGPL source link. Next writes NEXT_PUBLIC_* variables into the
+# The sidebar's source link. Next writes NEXT_PUBLIC_* variables into the
 # browser code at build time, so setting it on the running container does
 # nothing: a fork passes it here (docker build --build-arg, or build.args in
 # docker-compose.yml). Empty keeps the upstream repository.

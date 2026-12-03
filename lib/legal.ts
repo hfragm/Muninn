@@ -79,9 +79,9 @@ export const LEGAL_PAGES: LegalPage[] = [
         ],
       },
       {
-        title: "Logiciel libre",
+        title: "Code source",
         body: [
-          "Muninn est un logiciel libre publié sous licence AGPL 3.0. Son code source est disponible sur github.com/hfragm/muninn.",
+          "Le code source de Muninn est publié sur github.com/hfragm/Muninn sous licence PolyForm Shield 1.0.0 : chacun peut l'utiliser, l'auto-héberger et le modifier, sauf pour proposer un produit concurrent (vendre Muninn ou son hébergement).",
           "Icônes : OpenMoji (licence CC BY-SA 4.0), Lucide (licence ISC) et Iconoir (licence MIT).",
         ],
       },

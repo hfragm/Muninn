@@ -8,8 +8,11 @@ all welcome. By taking part you agree to follow the
   with the matching form. For anything larger than a small fix, discuss it in
   an issue before writing the code.
 - **A security problem?** Not in a public issue: see [SECURITY.md](SECURITY.md).
-- **Your contribution's licence:** Muninn is under the AGPL-3.0 (see
-  [LICENSE](LICENSE)). Contributions are accepted under the same licence.
+- **Your contribution's licence:** Muninn is source-available under the
+  PolyForm Shield License 1.0.0 (see [LICENSE](LICENSE)). By submitting a
+  contribution, you agree that it is licensed under the same terms, and that
+  Helptech Informatique may also use it in the hosted Muninn service and
+  distribute it under other terms.
 
 The repository has three parts:
 

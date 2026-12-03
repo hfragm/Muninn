@@ -14,7 +14,7 @@
   <a href="docs/self-hosting.md">Self-hosting</a> ·
   <a href="docs/concepts.md">Concepts</a> ·
   <a href="https://github.com/hfragm/Muninn/releases/latest">Android app</a> ·
-  <a href="LICENSE">AGPL-3.0</a>
+  <a href="LICENSE">PolyForm Shield 1.0.0</a>
 </p>
 
 ---
@@ -142,13 +142,18 @@ you run yourself.
 
 ## License
 
-Muninn is free software under the **GNU Affero General Public License,
-version 3** — see [LICENSE](LICENSE). Third-party components and their
-licences are listed in [NOTICE.md](NOTICE.md).
+Muninn is **source-available** under the **[PolyForm Shield License 1.0.0](LICENSE)**.
+Third-party components and their licences are listed in [NOTICE.md](NOTICE.md).
 
-The AGPL was chosen deliberately: **if you run a modified version and let
-other people reach it over a network, you must offer them its source.** Run
-it privately and modify it all you like; that obligation only applies when you
-serve others. The sidebar carries a link to the source: if you deploy a fork,
-point it at your repository (`NEXT_PUBLIC_SOURCE_URL`, read at build time)
-rather than removing it.
+In short (the licence text is what counts):
+
+- **You may** use Muninn, self-host it for yourself, your family, your
+  association or your company, read and modify its code, and share it with
+  the licence attached.
+- **You may not** use it to provide a product that **competes** with Muninn or
+  with the hosted service built on it: selling Muninn, selling or renting
+  Muninn hosting, or offering a substitute service, paid or free.
+
+Versions published earlier under the AGPL-3.0 remain available under that
+licence to those who obtained them; this licence applies from 0.5.6 on.
+For any other use, contact support@helptech-info.fr.

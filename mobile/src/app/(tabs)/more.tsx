@@ -240,9 +240,9 @@ export default function More() {
         <Text onPress={() => void Linking.openURL(`${prefs.server}/legal/mentions`)} style={{ fontSize: 11, color: alpha(palette.ink, 0.35) }}>
           Mentions légales · Conditions · Confidentialité
         </Text>
-        {/* AGPL-3.0 §13: the source must stay one tap away. */}
+        {/* The source stays one tap away. */}
         <Text onPress={() => void Linking.openURL(SOURCE_URL)} style={{ fontSize: 11, color: alpha(palette.ink, 0.35) }}>
-          Code source (AGPL) · v{Constants.expoConfig?.version}
+          Code source · v{Constants.expoConfig?.version}
         </Text>
         {/* OpenMoji is CC BY-SA 4.0: its credit must be shown where its emojis are used. */}
         <Text onPress={() => void Linking.openURL("https://openmoji.org")} style={{ fontSize: 11, color: alpha(palette.ink, 0.35), textAlign: "center" }}>

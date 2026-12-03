@@ -26,7 +26,7 @@ interface SidebarProps {
   tags: TagItem[]
 }
 
-/** Override via NEXT_PUBLIC_SOURCE_URL if you deploy a fork — see AGPL-3.0 §13. */
+/** Override via NEXT_PUBLIC_SOURCE_URL if you deploy a fork. */
 const SOURCE_URL = process.env.NEXT_PUBLIC_SOURCE_URL || "https://github.com/hfragm/muninn"
 
 /**
@@ -143,17 +143,13 @@ export function Sidebar(_props: SidebarProps) {
           </button>
         </div>
 
-        {/*
-          AGPL-3.0 §13: anyone reaching a modified version over a network must be
-          offered its source. If you fork this, point SOURCE_URL at your own repo
-          rather than deleting the link.
-        */}
+        {/* The source stays one click away; a fork points SOURCE_URL at its own repository. */}
         {/* One line for the source and the legal pages, so the footer stays short and the menu above keeps its room. */}
         {/* OpenMoji is CC BY-SA 4.0: its credit must be shown where its emojis are used. */}
         <div className="flex w-full flex-wrap items-center gap-x-1.5 px-2.5 text-2xs text-muninn-ink/30">
           <Code2 className="h-3.5 w-3.5 shrink-0" />
           <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="hover:text-muninn-ink/60 transition-colors">
-            Source (AGPL)
+            Code source
           </a>
           ·
           <Link href="/legal/mentions" className="hover:text-muninn-ink/60 transition-colors">

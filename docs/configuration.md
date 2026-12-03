@@ -36,7 +36,7 @@ secrets (see below).
 | `MUNINN_MODE` | `single`: only the administrator, no sign-up. `multi`: anyone who reaches the server can create an account at `/register` (`lib/accounts.ts`). | `single` | `multi` |
 | `PORT` | Port the server listens on (`next start`, the standalone `server.js`). | `3000` | `8080` |
 | `HOSTNAME` | Interface the standalone server binds to. The Docker image sets `0.0.0.0`. | `localhost` *(standalone)* | `0.0.0.0` |
-| `NEXT_PUBLIC_SOURCE_URL` | Your repository, shown as the sidebar's source link, as the AGPL asks of a modified version run for others (`components/Sidebar.tsx`). **Read at build time**: rebuild after changing it (Docker build argument of the same name). | the upstream repository | `https://github.com/you/muninn` |
+| `NEXT_PUBLIC_SOURCE_URL` | Your repository, shown as the sidebar's source link (`components/Sidebar.tsx`). **Read at build time**: rebuild after changing it (Docker build argument of the same name). | the upstream repository | `https://github.com/you/muninn` |
 
 ## Files on disk
 
