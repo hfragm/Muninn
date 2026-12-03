@@ -65,6 +65,8 @@ export interface User {
   standingActionId?: string | null
   /** Sessions and phone tokens signed in before this are refused (lib/standing.ts). */
   tokensValidAfter?: Date | null
+  /** Given a temporary password by an administrator: a new one must be chosen before anything else. */
+  mustChangePassword: boolean
   /** The version of the terms accepted (lib/legal.ts TERMS_VERSION), with termsAcceptedAt. */
   termsVersion?: string | null
   createdAt: Date
@@ -101,6 +103,7 @@ export const UserEntity = new EntitySchema<User>({
     bannedAt: { type: "timestamp", nullable: true },
     standingActionId: { type: "uuid", nullable: true },
     tokensValidAfter: { type: "timestamp", nullable: true },
+    mustChangePassword: { type: "boolean", default: false },
     termsVersion: { type: "varchar", length: 32, nullable: true },
     createdAt: { type: "timestamp", createDate: true },
     updatedAt: { type: "timestamp", updateDate: true },

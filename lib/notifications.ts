@@ -250,6 +250,13 @@ async function render(rows: Notification[], userId: string, view: NsfwView): Pro
         target: { kind: "none" },
         href: "/settings",
       })
+    } else if (r.type === "password_reset") {
+      out.push({
+        ...base,
+        text: "Un administrateur a défini un mot de passe temporaire pour ton compte, et toutes tes sessions ont été déconnectées. Si tu ne l'as pas demandé, contacte-le.",
+        target: { kind: "none" },
+        href: "/settings",
+      })
     }
   }
   return out

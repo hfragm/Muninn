@@ -1,5 +1,6 @@
 import { validatePassword } from "./accounts"
 import { getDB } from "./db"
+import { AccountEventEntity, type AccountEventKind } from "./entities/account-event.entity"
 import { UserEntity } from "./entities/user.entity"
 import { forgetLoginFailures, lockoutRemaining, loginKeys, recordLoginFailure } from "./login-throttle"
 import { issueMobileToken } from "./mobile-token"
@@ -22,6 +23,17 @@ import { forgetAccount } from "./standing"
  */
 
 export type Outcome = { status: number; body: Record<string, unknown>; headers?: Record<string, string> }
+
+/** One line in the accounts journal. Never throws: the change it records has happened. */
+export async function logAccountEvent(user: { id: string; username: string }, kind: AccountEventKind, actorId: string | null): Promise<void> {
+  try {
+    const db = await getDB()
+    const repo = db.getRepository(AccountEventEntity)
+    await repo.save(repo.create({ userId: user.id, username: user.username, actorId, kind }))
+  } catch (err) {
+    console.error("[accounts] journal", kind, err instanceof Error ? err.message : err)
+  }
+}
 
 export function waitMessage(waitMs: number): Outcome {
   const minutes = Math.ceil(waitMs / 60_000)
@@ -59,9 +71,11 @@ export async function changeOwnPassword(
   if (next === current) return { status: 400, body: { error: "Le nouveau mot de passe doit être différent de l'actuel." } }
 
   const now = new Date()
-  await repo.update({ id: user.id }, { passwordHash: await hashPassword(next), tokensValidAfter: now })
+  // Chosen by its owner: a temporary password from an administrator is over.
+  await repo.update({ id: user.id }, { passwordHash: await hashPassword(next), tokensValidAfter: now, mustChangePassword: false })
   // At once in this process; another replica within the minute (lib/standing.ts).
   forgetAccount(user.id)
+  await logAccountEvent(user, "password_changed", user.id)
   await notify(user.id, "password_changed")
 
   // Signed in after the cut-off, so it is admitted: the app swaps it in.

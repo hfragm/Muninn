@@ -28,6 +28,8 @@ export type NotificationType =
   | "moderation_outcome"
   /** To the account itself: its password was changed (never says from where, nor anything else). */
   | "password_changed"
+  /** To the account itself: an administrator gave it a temporary password. */
+  | "password_reset"
 
 export interface Notification {
   id: string

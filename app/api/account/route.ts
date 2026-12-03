@@ -31,6 +31,9 @@ export async function GET() {
     avatar: row.avatar ?? null,
     profileVisibility: row.profileVisibility,
     ageConfirmed: !!row.ageConfirmedAt,
+    // A temporary password from an administrator: the site and the app ask
+    // for a new one before anything else.
+    mustChangePassword: !!row.mustChangePassword,
     // The 18+ notice is due until it has been answered once.
     needsConsent: !row.ageConfirmedAt || !row.nsfwPromptedAt,
     // The terms to accept again, on the hosted service, when their version
