@@ -58,6 +58,9 @@ lib/
   plan.ts           plans: who may add plumes (the one place), beta, billing start
   stripe.ts         Stripe client, prices by lookup key, reading a customer's subscription
   billing.ts        what /api/billing answers, shared by the billing routes
+  netscape.ts       the browser bookmark file (.html): tolerant reader, escaping writer
+  bookmark-import.ts a bookmark file into an account: preview, then import
+  import-queue.ts   the pages of imported plumes, read in the background (started by instrumentation.ts)
 proxy.ts            auth middleware
 scripts/            seed + one-shot maintenance, extension-zip.mjs
 mobile/             the Android app (own package.json, own tooling)
@@ -143,6 +146,16 @@ either account goes (their id becomes NULL). `lists.moderationId` and
 `bookmark_shares.moderationId` point at the decision that hid them.
 
 **`stripe_events`** — ids of the Stripe webhook events already handled.
+
+**`bookmark_imports`** — one per bookmark file imported: `userId`,
+`fileName`, `report` (jsonb: the counts shown after the import), and the
+reading of its pages: `enrichTotal`, `enrichDone`, `enrichFailed`,
+`stoppedAt`, `finishedAt`. Cascades with the account.
+
+**`import_queue`** — the imported plumes whose page is still to be read:
+`bookmarkId` (PK, cascading with the plume), `importId` (cascading),
+`position` (file order), `replaceTitle` (the file had no title for it),
+`attempts`, `notBefore`, `lockedAt`.
 
 **`settings`** — `key` (PK) / `value` (jsonb). Holds `nsfwEnabled`,
 `loginBackground`, `activeLensId`, `wallCollectionId` and the `s3` credential
@@ -292,7 +305,8 @@ a plume asks it (`plumeRefusal`) before writing anything: POST
 that only serve a new plume (a video file, a page's video). A refusal is a 402
 with `code: "plume_limit"`, a message without any price (the phone app shows
 it as is) and `manageUrl`. Reading, editing, filing, exporting and deleting
-never ask.
+never ask. The bookmark file import asks for the room left and adds the
+first plumes that fit (see Bookmark files below).
 
 Billing is off unless `STRIPE_SECRET_KEY` is set: a self-hosted server never
 limits. `BETA_MODE` overrides everything. The administrator, a subscription
@@ -303,6 +317,70 @@ The subscription is never taken from a webhook body: the webhook (and the
 return from Checkout or the portal) only says which customer to read again
 from Stripe's API (`syncCustomer`). Prices are found by lookup key, created
 by `npm run stripe:setup`. They are shown on the website only.
+
+### Bookmark files: import and export
+
+Réglages → Importer / exporter on the site, Plus → Importer / exporter in
+the app, both on the same routes. The format is the Netscape Bookmark File,
+the HTML that every browser and most bookmark services read and write.
+
+**Reading** (`lib/netscape.ts`) is a scan of tags, never a tree: real files
+leave `<DT>` and `<p>` unclosed, close `<DL>` too often or not enough, and
+carry megabytes of `ICON="data:…"`. A folder is the `<H3>` before a `<DL>`;
+a stray tag costs one entry at most. The encoding comes from a BOM or the
+declared charset, else UTF-8 if the bytes are valid, else Windows-1252.
+Browser roots (bookmarks bar, « Autres favoris », Firefox's toolbar and
+unfiled folders) are not folders of their own; nested folders become
+« Dossier / Sous-dossier », Muninn's collections being flat.
+
+**The preview and the import read the whole file again**
+(`lib/bookmark-import.ts`): nothing is kept on the server between them,
+so there is nothing to expire. 10 MB (under the 10 MB the proxy buffers)
+and 20,000 links at most. Only http and https addresses that are not
+internal are kept, checked without DNS (`checkPublicUrlSyntax` in
+`lib/safe-fetch.ts`): thousands of lookups would stall the preview, and the
+pages are read through `safeFetch` anyway, every hop. Duplicates are
+compared as POST `/api/bookmarks` compares them (exact, trimmed); the same
+link twice in the file is one plume filed in both places. The import is
+one transaction under a per-account advisory lock: two imports at once
+cannot both take the last free places.
+
+**The free plan** (`lib/plan.ts`): an import takes the first plumes of the
+file that fit in `plumeQuota().remaining` and says how many it left out,
+in the preview first; with no room at all it answers `plumeRefusal`'s 402.
+A partial import was preferred to none: the preview gives the exact count
+before anything happens, and refusing everything would only make the
+person cut the file by hand.
+
+**Sensitive plumes are never weakened.** Existing tags and collections keep
+their mark whatever the file says; new ones take the file's (a Muninn
+export marks them with `MUNINN_NSFW_TAGS` and `MUNINN_NSFW`); a plume the
+file marks sensitive that would arrive without any sensitive tag or
+collection gets the tag « nsfw », marked.
+
+**Pages are read in the background** (`lib/import-queue.ts`), because 5,000
+favourites cannot become 5,000 requests: two reads in flight for the whole
+server, one per site every two seconds, imports taking turns (each claim
+takes the next plume of every import before the second of any), one retry
+of a passing failure fifteen minutes later. The queue is a table, so a
+restart resumes it; a claim is a conditional UPDATE, so two processes do not
+read the same page, and one left by a dead process is taken again after ten
+minutes. A read fills what « Tout recharger » fills, never a linked video
+(`fetchMeta(url, { copyVideo: false })`), and the title only when the file
+had none. GET `/api/account/import` gives the progress, DELETE stops it.
+
+**Export** (GET `/api/account/export/bookmarks`): every plume with a web
+address, in the folder of its first collection (grid order); its other
+collections are named in `MUNINN_COLLECTIONS` rather than repeating the
+link in each folder, which a browser would import as duplicates. Muninn's
+own import reads it back, so an export imported into an empty account gives
+the same links, titles, tags, collections, dates and notes. Plumes without
+a web address (notes, photos and videos sent from the phone) have nothing a
+browser could open: they are left out and counted; the JSON export
+(`/api/account/export`) holds everything. Sensitive plumes: `?sensitive=1`
+or `0` when chosen, otherwise the current view, in only when it shows them
+in clear (a veiled view cannot survive in a text file), and never before the
+18+ notice.
 
 ### Moderation, blocking and the terms
 

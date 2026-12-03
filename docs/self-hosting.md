@@ -484,6 +484,20 @@ checkout's `node_modules` the first time.
 
 ### `gc:storage` in detail
 
+### Bookmarks from a browser: Réglages → Importer / exporter
+
+A browser's bookmark file (the `.html` Chrome, Firefox, Safari, Edge,
+Pinboard or Raindrop export) is imported from Réglages on the site or Plus in
+the app, after a preview; nothing to run. The plumes arrive at once with the
+file's titles, dates, tags and folders; their pages (image, description,
+icon) are read afterwards by the server, in the background: two pages at a
+time for the whole server, one every two seconds per site, so 5,000 links
+take about an hour. The queue is a table (`import_queue`): a restart resumes
+it. Each account sees the progress and can stop it. The same screens export
+the plumes as such a file. Behind a reverse proxy, allow request bodies of
+10 MB on `/api/account/import` and `/api/account/import/preview` (nginx:
+`client_max_body_size 10m;`).
+
 Deleting a bookmark (or a snapshot, or an avatar) does not delete its file:
 files are content-addressed and shared between bookmarks and accounts, so a
 file can only go once *nothing* points at it. The sweep finds those files.
