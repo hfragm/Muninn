@@ -39,7 +39,7 @@ function Label({ children, className = "" }: { children: React.ReactNode; classN
  * track with ON or OFF engraved in it, and a raised slider with a dot grid
  * and a lamp that lights in teal. The slider overshoots a little, like a rocker.
  */
-function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+export function Toggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
       type="button"

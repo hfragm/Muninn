@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion"
 import { ArrowRight, FileUp, FolderOpen, ListChecks, Loader2, Play, Plus, X } from "lucide-react"
 import Link from "next/link"
 import { useCallback, useEffect, useRef, useState } from "react"
+import { SensitiveSwitch } from "@/components/SensitiveSwitch"
 import { TagBadge } from "./TagBadge"
 import { useToast } from "./Toaster"
 import { cn } from "@/lib/utils"
@@ -58,6 +59,8 @@ export function AddBookmarkModal({ open, onClose, onCreated, sourceBookmarkId }:
   /** Lists (À acheter, À lire…) the new plumes go into, as in the phone app. */
   const [allLists, setAllLists] = useState<List[]>([])
   const [listIds, setListIds] = useState<string[]>([])
+  /** « Sensible »: these plumes marked sensitive on their own. */
+  const [sensitive, setSensitive] = useState(false)
   const [addingToLists, setAddingToLists] = useState(false)
   const [fetching, setFetching] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -105,6 +108,7 @@ export function AddBookmarkModal({ open, onClose, onCreated, sourceBookmarkId }:
     setCandidates([]); setVideos([]); setChosen([])
     setType("link"); setFavicon(""); setTagInput("")
     setSelectedTags([]); setSelectedCollections([]); setListIds([])
+    setSensitive(false)
     setAnalysis(null)
     setVideo("")
     setDuplicateOf(null)
@@ -308,6 +312,7 @@ export function AddBookmarkModal({ open, onClose, onCreated, sourceBookmarkId }:
               favicon: favicon || null,
               tagIds: selectedTags.map((t) => t.id),
               collectionIds: selectedCollections.map((c) => c.id),
+              nsfw: sensitive,
               analysis: kept.analysis,
               sourceBookmarkId: firstId ?? sourceBookmarkId ?? null,
             }),
@@ -364,6 +369,7 @@ export function AddBookmarkModal({ open, onClose, onCreated, sourceBookmarkId }:
             favicon: favicon || null,
             tagIds: selectedTags.map((t) => t.id),
             collectionIds: selectedCollections.map((c) => c.id),
+            nsfw: sensitive,
             analysis: storedAnalysis,
             sourceBookmarkId: firstId ?? sourceBookmarkId ?? null,
           }),
@@ -475,6 +481,7 @@ export function AddBookmarkModal({ open, onClose, onCreated, sourceBookmarkId }:
           type,
           tagIds: selectedTags.map((t) => t.id),
           collectionIds: selectedCollections.map((c) => c.id),
+          nsfw: sensitive,
           analysis: stored.analysis,
           sourceBookmarkId: sourceBookmarkId ?? null,
         }),
@@ -842,6 +849,9 @@ export function AddBookmarkModal({ open, onClose, onCreated, sourceBookmarkId }:
                   </div>
                 )}
               </div>
+
+              {/* « Sensible », and the suggestion for a known adult site. */}
+              <SensitiveSwitch value={sensitive} onChange={setSensitive} url={url} />
 
               {/* Collections */}
               {allCollections.length > 0 && (

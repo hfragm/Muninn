@@ -2,6 +2,7 @@
 
 import { ArrowRight, Check, FolderOpen, Hash, ListChecks, Loader2, LogIn, Play, Plus, X } from "lucide-react"
 import { useEffect, useState } from "react"
+import { SensitiveSwitch } from "@/components/SensitiveSwitch"
 import { PaperRaven } from "@/components/Logo"
 import { ItemIcon } from "@/components/ItemIcon"
 import { TagBadge } from "@/components/TagBadge"
@@ -53,6 +54,8 @@ export default function CaptureWindow() {
   const [tagInput, setTagInput] = useState("")
   const [collectionIds, setCollectionIds] = useState<string[]>([])
   const [listIds, setListIds] = useState<string[]>([])
+  /** « Sensible »: every plume of this capture marked sensitive on its own. */
+  const [sensitive, setSensitive] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [duplicateOf, setDuplicateOf] = useState<string | null>(null)
@@ -115,6 +118,7 @@ export default function CaptureWindow() {
           collectionIds,
           listIds,
           addExistingToLists,
+          nsfw: sensitive,
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -430,6 +434,8 @@ export default function CaptureWindow() {
                   </div>
                 )}
               </div>
+
+              <SensitiveSwitch value={sensitive} onChange={setSensitive} url={incoming.url} />
 
               {ctx.collections.length > 0 && (
                 <Chips label="Collections" icon={<FolderOpen className="h-3.5 w-3.5" />}>

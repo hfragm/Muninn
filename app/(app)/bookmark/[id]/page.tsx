@@ -17,6 +17,7 @@ import { useEffect, useState } from "react"
 import { PlumeLists } from "@/components/PlumeLists"
 import { ItemIcon } from "@/components/ItemIcon"
 import { ShareDialog } from "@/components/ShareDialog"
+import { SensitiveSwitch } from "@/components/SensitiveSwitch"
 
 interface Tag { id: string; name: string; color: string }
 interface Collection { id: string; name: string; icon?: string | null }
@@ -29,6 +30,8 @@ interface Bookmark {
   notes?: string | null
   /** Someone else's plume, met in a shared list. */
   readOnly?: boolean
+  /** Marked sensitive on its own (« Sensible »). */
+  nsfw?: boolean
   /** The friend it was kept from, out of « Reçues ». */
   keptFrom?: { username: string; displayName: string | null } | null
 }
@@ -67,7 +70,7 @@ export default function BookmarkPage() {
   // header with « Supprimer » some forty Tab stops away.
   const confirmRef = useDialog(confirmDelete, () => setConfirmDelete(false))
   const [similar, setSimilar] = useState<SimilarBookmark[]>([])
-  const { nsfwParam, isVeiled, ready: nsfwReady } = useNsfw()
+  const { nsfwParam, isVeiled, mode, ready: nsfwReady } = useNsfw()
   const toast = useToast()
 
   useEffect(() => {
@@ -218,6 +221,34 @@ export default function BookmarkPage() {
     } finally {
       setSaving(false)
     }
+  }
+
+  /**
+   * « Sensible » on this plume alone. Marked while sensitive content is
+   * hidden, it leaves the screen at once: staying on it would show what the
+   * mode hides. Veiled, it comes back as the placeholder.
+   */
+  async function setSensitive(v: boolean) {
+    if (!bookmark) return
+    const res = await fetch(`/api/bookmarks/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nsfw: v }),
+    }).catch(() => null)
+    if (!res?.ok) {
+      toast.error("Impossible de changer ce réglage")
+      return
+    }
+    if (v && mode === "hidden") {
+      toast.success("Plume marquée sensible : elle est maintenant masquée")
+      router.replace("/")
+      return
+    }
+    if (v && mode === "veiled") {
+      setReloadKey((k) => k + 1)
+      return
+    }
+    setBookmark((b) => (b ? { ...b, nsfw: v } : b))
   }
 
   async function handleDelete() {
@@ -495,6 +526,12 @@ export default function BookmarkPage() {
           ))}
         </div>
       )}
+
+      {!editing && !sealed && !bookmark.readOnly ? (
+        <div className="mb-4">
+          <SensitiveSwitch value={!!bookmark.nsfw} onChange={(v) => void setSensitive(v)} url={bookmark.url} />
+        </div>
+      ) : null}
 
       {bookmark.keptFrom ? (
         <p className="mb-2 text-xs text-muninn-sub">

@@ -23,6 +23,10 @@ interface NsfwState {
    * explains itself rather than silently doing nothing.
    */
   nsfwLockedBy: { lens: string; mode: "show" | "hide" } | null
+  /** The account's sensitive sites, ASCII (lib/nsfw-sites.ts): every plume on them is sensitive. */
+  nsfwSites: string[]
+  /** Offer « Marquer comme sensible ? » for links on known adult sites. */
+  nsfwSuggest: boolean
 }
 
 const EMPTY: NsfwState = {
@@ -30,6 +34,8 @@ const EMPTY: NsfwState = {
   nsfwTags: [],
   nsfwCollections: [],
   nsfwLockedBy: null,
+  nsfwSites: [],
+  nsfwSuggest: true,
 }
 
 export type NsfwMode = "hidden" | "veiled" | "visible"
@@ -38,6 +44,8 @@ export type NsfwParam = "1" | "veil" | "0"
 /** Anything that may be sensitive: a plume (its tags, collections, or the server's flag). */
 export interface Veilable {
   nsfw?: boolean
+  /** Flagged by the server: sensitive for any reason (its mark, a tag, a collection, its site). */
+  sensitive?: boolean
   /** Redacted by the server (the « Voilé » view): only a placeholder came over the wire. */
   veiled?: boolean
   tags?: { name: string; nsfw?: boolean }[]
@@ -65,6 +73,9 @@ interface NsfwContextType extends NsfwState {
   setNsfwEnabled: (v: boolean) => void
   setNsfwTags: (tags: string[]) => void
   setNsfwCollections: (ids: string[]) => void
+  /** Replace the sensitive sites after /api/nsfw/sites answered (it returns the list). */
+  setNsfwSites: (domains: string[]) => void
+  setNsfwSuggest: (v: boolean) => void
   isNsfw: (tags: { name: string }[]) => boolean
   /**
    * A tag or collection name as it may be shown: a sensitive one reads
@@ -85,6 +96,8 @@ const NsfwContext = createContext<NsfwContextType>({
   setNsfwEnabled: () => {},
   setNsfwTags: () => {},
   setNsfwCollections: () => {},
+  setNsfwSites: () => {},
+  setNsfwSuggest: () => {},
   isNsfw: () => false,
   shownName: (_k, item) => item.name,
   ready: false,
@@ -102,6 +115,8 @@ function normalize(data: unknown): NsfwState {
       d.nsfwLockedBy && typeof d.nsfwLockedBy === "object"
         ? (d.nsfwLockedBy as NsfwState["nsfwLockedBy"])
         : null,
+    nsfwSites: Array.isArray(d.nsfwSites) ? d.nsfwSites.filter((t): t is string => typeof t === "string") : [],
+    nsfwSuggest: d.nsfwSuggest !== false,
   }
 }
 
@@ -193,6 +208,19 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
     [persist]
   )
 
+  // The list is written by /api/nsfw/sites, which answers with it: no PATCH here.
+  const setNsfwSites = useCallback((domains: string[]) => {
+    setState((current) => ({ ...current, nsfwSites: domains }))
+    router.refresh()
+  }, [router])
+
+  const setNsfwSuggest = useCallback(
+    (v: boolean) => {
+      persist({ nsfwSuggest: v })
+    },
+    [persist]
+  )
+
   const isNsfw = useCallback(
     (tags: { name: string }[]) => {
       if (state.nsfwEnabled) return false
@@ -216,6 +244,7 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
       b.veiled === true ||
       (veiled &&
       (b.nsfw === true ||
+        b.sensitive === true ||
         !!b.tags?.some((t) => t.nsfw || state.nsfwTags.includes(t.name)) ||
         !!b.collections?.some((c) => c.nsfw || state.nsfwCollections.includes(c.id)))),
     [veiled, state.nsfwTags, state.nsfwCollections]
@@ -232,7 +261,7 @@ export function NsfwProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <NsfwContext.Provider
-      value={{ ...state, mode, setMode, nsfwParam: mode === "visible" ? "1" : mode === "veiled" ? "veil" : "0", isVeiled, setNsfwEnabled, setNsfwTags, setNsfwCollections, isNsfw, shownName, ready }}
+      value={{ ...state, mode, setMode, nsfwParam: mode === "visible" ? "1" : mode === "veiled" ? "veil" : "0", isVeiled, setNsfwEnabled, setNsfwTags, setNsfwCollections, setNsfwSites, setNsfwSuggest, isNsfw, shownName, ready }}
     >
       {children}
     </NsfwContext.Provider>
