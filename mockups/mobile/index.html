@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Muninn mobile — mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+/*
+  Static mockup of the Muninn phone app. Not wired to anything.
+
+  Every colour, type step and radius is copied from app/globals.css so the
+  phone app reads as the same product as the web one. If the tokens change
+  there, change them here.
+*/
+@import url("https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap");
+
+:root {
+  --teal: #376e6a; --coral: #b04a32; --orange: #8f5f1f; --green: #55703c;
+  --ink: #22252b; --paper: #faf7f2; --muted: #e6e2da; --surface: #ffffff;
+  --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --display: "Archivo Black", ui-sans-serif, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+.dark {
+  --ink: #ece7de; --paper: #14150f; --muted: #2b2b24; --surface: #1d1e17;
+  --teal: #7fb8b3; --coral: #e98d72; --orange: #dfa552; --green: #a4b87c;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--sans); background: #d9d4ca; color: #22252b; -webkit-font-smoothing: antialiased; }
+.ink-a { color: color-mix(in oklab, var(--ink) 70%, transparent); }
+.ink-b { color: color-mix(in oklab, var(--ink) 50%, transparent); }
+.ink-c { color: color-mix(in oklab, var(--ink) 35%, transparent); }
+svg.i { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+svg.i.s { width: 14px; height: 14px; }
+svg.i.xs { width: 11px; height: 11px; }
+svg.i.l { width: 22px; height: 22px; }
+
+/* ── Board ───────────────────────────────────────────────────────────── */
+.board-head { max-width: 1400px; margin: 0 auto; padding: 40px 24px 8px; }
+.board-head h1 { font-family: var(--display); font-size: 36px; font-weight: 700; }
+.board-head p { margin-top: 8px; max-width: 760px; font-size: 14px; line-height: 1.6; color: #4a4d52; }
+.board { max-width: 1400px; margin: 0 auto; padding: 24px; display: flex; flex-wrap: wrap; gap: 48px 36px; justify-content: center; }
+figure { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+figcaption { width: 360px; font-size: 13px; line-height: 1.5; color: #4a4d52; }
+figcaption b { display: block; font-size: 14px; color: #22252b; margin-bottom: 2px; }
+
+/* ── Phone frame ────────────────────────────────────────────────────── */
+.clear-shot { width: 390px; height: 844px; border-radius: 54px; padding: 11px; background: #1b1c1e; box-shadow: 0 30px 60px -20px rgba(0,0,0,.35), inset 0 0 0 2px #3a3b3e; }
+.clear-shot img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 44px; }
+.clear-wide img { display: block; width: 820px; max-width: 100%; border-radius: 24px; box-shadow: 0 20px 50px -20px rgba(0,0,0,.3); }
+.clear-wide figcaption { width: 820px; max-width: 100%; }
+.phone { width: 390px; height: 844px; border-radius: 54px; padding: 11px; background: #1b1c1e; box-shadow: 0 30px 60px -20px rgba(0,0,0,.35), inset 0 0 0 2px #3a3b3e; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 44px; overflow: hidden; background: var(--paper); color: var(--ink); display: flex; flex-direction: column; }
+.status { height: 50px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 34px; font-size: 15px; font-weight: 600; position: relative; z-index: 5; }
+.status .island { position: absolute; left: 50%; top: 11px; transform: translateX(-50%); width: 120px; height: 34px; border-radius: 20px; background: #000; }
+.status .sys { display: flex; gap: 6px; align-items: center; }
+.status .bat { width: 25px; height: 12px; border: 1.5px solid currentColor; border-radius: 4px; position: relative; opacity: .9; }
+.status .bat::after { content: ""; position: absolute; inset: 1.5px; right: 5px; background: currentColor; border-radius: 1.5px; }
+.home-ind { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 134px; height: 5px; border-radius: 3px; background: var(--ink); opacity: .85; z-index: 30; }
+.body { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+
+/* ── Shared bits ───────────────────────────────────────────────────── */
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 4px 18px 10px; }
+.title { font-family: var(--display); font-weight: 700; font-size: 28px; line-height: 1.1; }
+.iconbtn { width: 38px; height: 38px; border-radius: 999px; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--muted); color: var(--ink); }
+.search { margin: 0 18px 10px; height: 40px; border-radius: 12px; background: var(--surface); border: 1px solid var(--muted); display: flex; align-items: center; gap: 8px; padding: 0 12px; font-size: 14px; }
+.chips { display: flex; gap: 6px; padding: 0 18px 10px; overflow: hidden; white-space: nowrap; }
+.chip { flex-shrink: 0; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 500; background: var(--muted); color: color-mix(in oklab, var(--ink) 70%, transparent); display: inline-flex; align-items: center; gap: 4px; }
+.chip.on { background: var(--ink); color: var(--paper); }
+.chip.teal { background: color-mix(in oklab, var(--teal) 15%, transparent); color: var(--teal); }
+.tag { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid; padding: 1px 7px; font-size: 10.5px; font-weight: 500; }
+.tag.teal { color: var(--teal); border-color: color-mix(in oklab, var(--teal) 30%, transparent); background: color-mix(in oklab, var(--teal) 10%, transparent); }
+.tag.orange { color: var(--orange); border-color: color-mix(in oklab, var(--orange) 30%, transparent); background: color-mix(in oklab, var(--orange) 10%, transparent); }
+.tag.green { color: var(--green); border-color: color-mix(in oklab, var(--green) 30%, transparent); background: color-mix(in oklab, var(--green) 10%, transparent); }
+.tag.coral { color: var(--coral); border-color: color-mix(in oklab, var(--coral) 30%, transparent); background: color-mix(in oklab, var(--coral) 10%, transparent); }
+
+/* Spectrum strip — same 13 stops as components/ColorFilter.tsx */
+.spectrum { margin: 0 18px 12px; display: flex; align-items: center; gap: 10px; }
+.track { position: relative; flex: 1; height: 22px; border-radius: 999px; background: linear-gradient(to right, hsl(0 85% 55%), hsl(30 85% 55%), hsl(60 85% 55%), hsl(90 85% 55%), hsl(120 85% 55%), hsl(150 85% 55%), hsl(180 85% 55%), hsl(210 85% 55%), hsl(240 85% 55%), hsl(270 85% 55%), hsl(300 85% 55%), hsl(330 85% 55%), hsl(360 85% 55%)); }
+.track .knob { position: absolute; top: 50%; width: 8px; height: 28px; border-radius: 999px; background: #fff; border: 1px solid rgba(0,0,0,.25); box-shadow: 0 1px 3px rgba(0,0,0,.3); transform: translate(-50%, -50%); }
+.range { font-size: 10px; font-weight: 500; padding: 3px 7px; border-radius: 999px; }
+.range.on { background: var(--ink); color: var(--paper); }
+
+/* Masonry */
+.grid { columns: 2; column-gap: 10px; padding: 0 14px 120px; }
+.card { break-inside: avoid; margin-bottom: 10px; border-radius: 12px; border: 1px solid var(--muted); background: var(--surface); overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.05); position: relative; }
+.card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); }
+.img { position: relative; width: 100%; background: var(--muted); overflow: hidden; }
+.card .meta { padding: 8px 9px 9px; }
+.card h3 { font-size: 12.5px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .row { display: flex; gap: 6px; align-items: flex-start; }
+.fav { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; margin-top: 2px; }
+.card .tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+.card .note { font-size: 11px; line-height: 1.45; margin-top: 4px; }
+
+/* Bottom tab bar */
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; height: 86px; padding: 8px 14px 0; display: flex; justify-content: space-around; align-items: flex-start;
+  background: color-mix(in oklab, var(--paper) 86%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-top: 1px solid var(--muted); }
+.tab { width: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; font-weight: 500; color: color-mix(in oklab, var(--ink) 50%, transparent); }
+.tab.on { color: var(--teal); }
+.tab .add { width: 50px; height: 50px; margin-top: -4px; border-radius: 999px; background: var(--ink); color: var(--paper); display: grid; place-items: center; box-shadow: 0 6px 16px -6px rgba(0,0,0,.45); }
+.badge { position: absolute; top: -4px; right: -8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px; font-size: 9.5px; font-weight: 700; display: grid; place-items: center; background: var(--green); color: var(--paper); }
+
+/* Sheets */
+.scrim { position: absolute; inset: 0; background: rgba(20,21,15,.45); z-index: 25; }
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 26; background: var(--paper); border-radius: 26px 26px 0 0; padding: 8px 18px 40px; box-shadow: 0 -10px 30px rgba(0,0,0,.2); }
+.grabber { width: 38px; height: 5px; border-radius: 3px; background: var(--muted); margin: 0 auto 14px; }
+.field { border-radius: 12px; background: var(--surface); border: 1px solid var(--muted); padding: 10px 12px; font-size: 14px; }
+.label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: color-mix(in oklab, var(--ink) 40%, transparent); margin-bottom: 6px; }
+.btn { height: 46px; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.ghost { background: var(--muted); color: var(--ink); }
+.list { border-radius: 14px; background: var(--surface); border: 1px solid var(--muted); overflow: hidden; }
+.li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; font-size: 14.5px; border-top: 1px solid var(--muted); }
+.li:first-child { border-top: none; }
+.li .grow { flex: 1; }
+.li .ico { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: color-mix(in oklab, var(--teal) 13%, transparent); color: var(--teal); }
+.more .li { padding: 9px 14px; }
+.more .list { margin-top: 10px !important; }
+.toggle { width: 44px; height: 26px; border-radius: 999px; background: var(--muted); position: relative; }
+.toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.toggle.on { background: var(--teal); }
+.toggle.on::after { left: 21px; }
+
+/* Panic mode: the triple tap, drawn as rings around the tab. */
+.taps { position: absolute; left: 50%; top: 13px; transform: translate(-50%, -50%); pointer-events: none; }
+.taps span { position: absolute; left: 50%; top: 50%; border-radius: 50%; border: 2px solid var(--coral); transform: translate(-50%, -50%); }
+.taps .n { border: none; top: -30px; left: 26px; font-size: 11px; font-weight: 700; color: #fff; background: var(--coral); border-radius: 999px; padding: 2px 7px; white-space: nowrap; transform: none; }
+.seg { display: flex; background: var(--muted); border-radius: 10px; padding: 3px; }
+.seg span { flex: 1; text-align: center; font-size: 13px; font-weight: 500; padding: 6px 0; border-radius: 8px; }
+.seg .on { background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+/* Faux photographs: a dominant hue with a little structure, so the colour
+   filter has something real-looking to act on. */
+.ph { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <!-- Lucide paths, the icon set the web app uses -->
+    <symbol id="home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="shuffle" viewBox="0 0 24 24"><path d="m18 14 4 4-4 4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22"/><path d="M2 6h1.972a4 4 0 0 1 3.6 2.2"/><path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="sprout" viewBox="0 0 24 24"><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></symbol>
+    <symbol id="menu" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="palette" viewBox="0 0 24 24"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></symbol>
+    <symbol id="glasses" viewBox="0 0 24 24"><circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M14 15a2 2 0 0 0-2-1 2 2 0 0 0-2 1"/><path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2"/><path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="chev-l" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="chev-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="ext" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="share" viewBox="0 0 24 24"><path d="M12 2v13"/><path d="m16 6-4-4-4 4"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M6 14l1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="tagi" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+    <symbol id="chart" viewBox="0 0 24 24"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></symbol>
+    <symbol id="graph" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98"/><path d="m15.41 6.51-6.82 3.98"/></symbol>
+    <symbol id="monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="eyeoff" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></symbol>
+    <symbol id="sparkles" viewBox="0 0 24 24"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/></symbol>
+    <symbol id="heart" viewBox="0 0 24 24"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="fingerprint" viewBox="0 0 24 24"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></symbol>
+  </defs>
+</svg>
+
+<header class="board-head">
+  <h1>Muninn — app téléphone</h1>
+  <p>Mockup statique, tracé sur le design web : mêmes tokens (papier crème, encre ardoise, eucalyptus en accent), même police Archivo Black pour les titres, même bande spectrale. La sidebar web devient une barre d'onglets ; les pages secondaires passent dans « Plus ». Les données viennent de la même API que le site, donc de la même base.</p>
+</header>
+
+<main class="board" id="board"></main>
+
+<header class="board-head" id="refonte-clear">
+  <h1>Refonte « Clear »</h1>
+  <p>Planches de la refonte graphique, exportées depuis la maquette de design (dossier <code>clear/</code>), puis captures de l'app telle qu'elle est implémentée. Fond porcelaine, matières en relief et en creux, verre clair sans flou, titres découpés en strates de papier, accents Prune. Les éléments enregistrés s'appellent désormais des « plumes ».</p>
+</header>
+
+<main class="board">
+  <figure class="clear-wide"><img src="clear/00-charte.png" alt="Charte graphique de la refonte Clear" /><figcaption><b>Charte graphique</b>Couleurs Porcelaine et Nuit, accents Prune, Plus Jakarta Sans pour l'interface, JetBrains Mono pour les métadonnées, Archivo Black découpé pour les titres. Trois matières : relief, creux, verre clair.</figcaption></figure>
+</main>
+<main class="board">
+  <figure><div class="clear-shot"><img src="clear/01-connexion.png" alt="" /></div><figcaption><b>Connexion · lettres découpées</b>Corbeau en papier et MUNINN découpé en strates, devise en mono.</figcaption></figure>
+  <figure><div class="clear-shot"><img src="clear/02-accueil.png" alt="" /></div><figcaption><b>Accueil · clair</b>Cartes en relief, ligne domaine · date en mono, filtres en pilules, bande spectrale en creux, barre d'onglets en verre.</figcaption></figure>
+  <figure><div class="clear-shot"><img src="clear/03-collections.png" alt="" /></div><figcaption><b>Collections · dossiers en verre clair</b>Trois aperçus en éventail derrière une poche de verre, nom et compteur en mono.</figcaption></figure>
+  <figure><div class="clear-shot"><img src="clear/04-plume.png" alt="" /></div><figcaption><b>Fiche d'une plume · papercut</b>Bas de photo en vagues de papier, boutons ronds en verre, méta en mono majuscule.</figcaption></figure>
+  <figure><div class="clear-shot"><img src="clear/05-listes.png" alt="" /></div><figcaption><b>Listes · titre gravé</b>Une couleur et un motif par liste (cercles, vagues, collines), jauge en creux, éléments en relief, cochés en creux.</figcaption></figure>
+  <figure><div class="clear-shot"><img src="clear/06-listes-icone.png" alt="" /></div><figcaption><b>Listes · choix de l'icône</b>Icônes Lucide colorées, la sélection prend la couleur de la liste.</figcaption></figure>
+  <figure><div class="clear-shot"><img src="clear/07-plus.png" alt="" /></div><figcaption><b>Plus · interrupteurs en relief</b>Glissière en relief avec trame de points et voyant, une couleur par réglage ; sélecteur NSFW en creux.</figcaption></figure>
+</main>
+
+<header class="board-head">
+  <h1>Dans l'app</h1>
+  <p>Captures de l'émulateur Android (Pixel 7) sur la base de test, après implémentation.</p>
+</header>
+<main class="board">
+  <figure><div class="clear-shot"><img src="clear/app-accueil.png" alt="" /></div><figcaption><b>Accueil</b>Titre « Plumes » en strates de papier, grille virtualisée.</figcaption></figure>
+  <figure><div class="clear-shot"><img src="clear/app-listes.png" alt="" /></div><figcaption><b>Listes</b>« À cuisiner » ouverte, un élément coché.</figcaption></figure>
+  <figure><div class="clear-shot"><img src="clear/app-plus.png" alt="" /></div><figcaption><b>Plus</b>Lignes colorées et interrupteurs en relief.</figcaption></figure>
+</main>
+
+<template id="statusbar">
+  <div class="status"><span>9:41</span><span class="island"></span><span class="sys">
+    <svg class="i s" viewBox="0 0 24 24" style="stroke-width:2.5"><path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8"/></svg>
+    <svg class="i s" viewBox="0 0 24 24" style="stroke-width:2.5"><path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/></svg>
+    <span class="bat"></span></span></div>
+</template>
+
+<script>
+/* Sample collection. Hues stand in for the dominant colour Muninn extracts. */
+const B = [
+  { t: "Pain au levain, hydratation 78 %", h: 32, s: 55, l: 62, r: 1.25, tags: [["cuisine","orange"]], fav: 28 },
+  { t: "Fjords de Lofoten en hiver", h: 205, s: 45, l: 48, r: .78, tags: [["voyage","teal"]], fav: 210 },
+  { t: "Design tokens — un guide pratique", h: 176, s: 25, l: 52, r: .62, tags: [["design","teal"],["ref","green"]], fav: 176, note: "Échelle 1.25, tokens sémantiques." },
+  { t: "Atelier céramique — émaux tenmoku", h: 18, s: 60, l: 40, r: 1.1, tags: [["atelier","coral"]], fav: 15 },
+  { t: "Postgres : index partiels", h: 220, s: 18, l: 30, r: .55, tags: [["dev","green"]], fav: 220 },
+  { t: "Jardin sec, graminées", h: 76, s: 30, l: 55, r: 1.35, tags: [["jardin","green"]], fav: 80 },
+  { t: "Affiches suisses 1950–1970", h: 350, s: 65, l: 50, r: .95, tags: [["design","teal"]], fav: 0 },
+  { t: "Cabane en bois brûlé (yakisugi)", h: 25, s: 20, l: 25, r: .72, tags: [["archi","orange"]], fav: 30 },
+];
+
+function photo(b, extra = "") {
+  const { h, s, l } = b;
+  return `<div class="ph" style="background:
+      radial-gradient(120% 70% at 30% 25%, hsl(${h} ${s}% ${Math.min(l + 22, 92)}% / .9), transparent 60%),
+      radial-gradient(90% 60% at 80% 85%, hsl(${(h + 20) % 360} ${s}% ${Math.max(l - 22, 8)}%), transparent 70%),
+      linear-gradient(160deg, hsl(${h} ${s}% ${l}%), hsl(${(h + 340) % 360} ${s}% ${Math.max(l - 14, 6)}%));${extra}"></div>`;
+}
+const ic = (id, cls = "") => `<svg class="i ${cls}"><use href="#${id}"/></svg>`;
+const tags = (t) => t.map(([n, c]) => `<span class="tag ${c}">${n}</span>`).join("");
+const card = (b) => `
+  <div class="card" style="--accent:hsl(${b.h} ${b.s}% ${b.l}%)">
+    <div class="img" style="aspect-ratio:1/${b.r}">${photo(b)}</div>
+    <div class="meta"><div class="row"><span class="fav" style="background:hsl(${b.fav} 40% 45%)"></span><h3>${b.t}</h3></div>
+    ${b.note ? `<p class="note ink-b">${b.note}</p>` : ""}
+    <div class="tags">${tags(b.tags)}</div></div>
+  </div>`;
+const tabbar = (on, review = 7, panic = false) => `
+  <nav class="tabbar">
+    <div class="tab ${on === "home" ? "on" : ""}">${ic("home", "l")}Accueil</div>
+    <div class="tab ${on === "discover" ? "on" : ""}">${ic("shuffle", "l")}Discover</div>
+    <div class="tab"><span class="add">${ic("plus", "l")}</span></div>
+    <div class="tab ${on === "review" ? "on" : ""}" style="position:relative"><span style="position:relative">${ic("sprout", "l")}<span class="badge">${review}</span>${panic ? `<span class="taps"><span style="width:34px;height:34px;opacity:.9"></span><span style="width:50px;height:50px;opacity:.55"></span><span style="width:66px;height:66px;opacity:.28"></span><span class="n">×3</span></span>` : ""}</span>Élagage</div>
+    <div class="tab ${on === "more" ? "on" : ""}">${ic("menu", "l")}Plus</div>
+  </nav>`;
+const status = document.getElementById("statusbar").innerHTML;
+
+/* ── Screens ─────────────────────────────────────────────────────────── */
+const screens = [];
+
+screens.push({
+  title: "1 · Connexion",
+  text: "Même compte que le site. Une fois connecté, le jeton reste dans le trousseau du téléphone (Keychain / Keystore) ; Face ID peut le déverrouiller au lancement suivant.",
+  html: `
+  <div class="body" style="display:flex;flex-direction:column;padding:0 28px">
+    <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px">
+      <img src="../../public/logo-muninn-fond-blanc.png" alt="" style="width:210px;height:210px;margin:-30px 0 -26px" />
+      <p class="ink-b" style="font-size:14px;text-align:center;max-width:260px">Ta collection, construite autour de la mémoire.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;padding-bottom:60px">
+      <div class="label" style="margin-bottom:-4px">Serveur</div>
+      <div class="field" style="display:flex;align-items:center;gap:8px">${ic("cloud", "s")}<span>muninn.exemple.fr</span></div>
+      <div class="label" style="margin:6px 0 -4px">Email</div>
+      <div class="field">toi@exemple.fr</div>
+      <div class="label" style="margin:6px 0 -4px">Mot de passe</div>
+      <div class="field" style="letter-spacing:3px">••••••••••</div>
+      <div class="btn primary" style="margin-top:10px">Se connecter</div>
+      <div class="btn" style="color:var(--teal);font-size:14px">${ic("fingerprint", "s")}Utiliser Face ID</div>
+    </div>
+  </div>`
+});
+
+screens.push({
+  title: "2 · Accueil — All Bookmarks",
+  text: "La grille masonry passe à 2 colonnes. La bande spectrale reste en tête, plus haute pour le pouce. La sidebar devient la barre d'onglets ; le bouton « Add » flottant devient l'onglet central.",
+  html: `
+  <div class="body">
+    <div class="topbar"><h1 class="title">All Bookmarks</h1>
+      <div style="display:flex;gap:8px"><span class="iconbtn">${ic("glasses", "s")}</span></div></div>
+    <div class="search">${ic("search", "s")}<span class="ink-c">Rechercher dans 1 284 bookmarks</span></div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">link</span><span class="chip">article</span><span class="chip">image</span><span class="chip">note</span><span class="chip">📁 Atelier</span></div>
+    <div class="spectrum"><span class="ink-c">${ic("palette", "s")}</span><div class="track"></div></div>
+    <div class="grid">${B.map(card).join("")}</div>
+    ${tabbar("home")}
+  </div>`
+});
+
+const blues = B.filter((b) => b.h > 170 && b.h < 240).concat([
+  { t: "Bleu de Prusse — histoire d'un pigment", h: 212, s: 60, l: 32, r: 1.2, tags: [["couleur","teal"]], fav: 212 },
+  { t: "Piscines de Los Angeles, 1970", h: 195, s: 60, l: 58, r: .8, tags: [["photo","teal"]], fav: 195 },
+  { t: "Glacier Perito Moreno", h: 190, s: 40, l: 70, r: 1.15, tags: [["voyage","teal"]], fav: 190 },
+]);
+screens.push({
+  title: "3 · Filtre couleur actif",
+  text: "On glisse le doigt sur la bande : la grille se recompose sur la teinte. Le curseur, la fenêtre ±12/25/50° et le voile sombre hors fenêtre reprennent exactement ColorFilter.tsx.",
+  html: `
+  <div class="body">
+    <div class="topbar"><h1 class="title">All Bookmarks</h1>
+      <div style="display:flex;gap:8px"><span class="iconbtn">${ic("glasses", "s")}</span></div></div>
+    <div class="search">${ic("search", "s")}<span class="ink-c">Rechercher dans 1 284 bookmarks</span></div>
+    <div class="chips"><span class="chip on">All</span><span class="chip">link</span><span class="chip">article</span><span class="chip">image</span><span class="chip">note</span></div>
+    <div class="spectrum" style="flex-wrap:wrap;row-gap:8px"><span class="ink-c">${ic("palette", "s")}</span>
+      <div class="track" style="min-width:250px"><div style="position:absolute;inset:0;border-radius:999px;background:linear-gradient(to right, rgba(0,0,0,.6) 0%, rgba(0,0,0,.6) 50.5%, transparent 50.5%, transparent 64.4%, rgba(0,0,0,.6) 64.4%, rgba(0,0,0,.6) 100%)"></div><span class="knob" style="left:57.5%"></span></div>
+      <div style="display:flex;align-items:center;gap:2px;margin-left:24px"><span class="range ink-c">±12°</span><span class="range on">±25°</span><span class="range ink-c">±50°</span>
+      <span class="ink-c" style="margin-left:4px">${ic("x", "s")}</span><span class="ink-c" style="font-family:var(--mono);font-size:11px;margin-left:8px">207° · 5 résultats</span></div></div>
+    <div class="grid">${blues.map(card).join("")}</div>
+    ${tabbar("home")}
+  </div>`
+});
+
+const d = B[0];
+screens.push({
+  title: "4 · Fiche d'un bookmark",
+  text: "Image plein cadre, puis titre, couleur dominante (touchée → filtre l'accueil sur cette teinte), tags, notes markdown, « Visuellement similaire » et l'archive de page.",
+  html: `
+  <div class="body" style="overflow:hidden">
+    <div style="position:relative;height:300px;margin-top:-50px">${photo(d)}
+      <div style="position:absolute;top:58px;left:16px;right:16px;display:flex;justify-content:space-between">
+        <span class="iconbtn" style="background:rgba(255,255,255,.85);border:none">${ic("chev-l", "s")}</span>
+        <span style="display:flex;gap:8px"><span class="iconbtn" style="background:rgba(255,255,255,.85);border:none">${ic("share", "s")}</span><span class="iconbtn" style="background:rgba(255,255,255,.85);border:none">${ic("pen", "s")}</span></span>
+      </div>
+    </div>
+    <div style="padding:16px 18px 0">
+      <div style="display:flex;align-items:center;gap:6px;font-size:12px" class="ink-b"><span class="fav" style="background:hsl(28 40% 45%);margin:0"></span>theperfectloaf.com · article · il y a 3 mois</div>
+      <h2 style="font-size:21px;font-weight:650;line-height:1.25;margin-top:6px">${d.t}</h2>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:10px;flex-wrap:wrap">${tags([["cuisine","orange"],["pain","orange"],["à refaire","green"]])}
+        <span class="chip" style="padding:3px 9px 3px 4px;margin-left:auto"><span style="width:16px;height:16px;border-radius:50%;background:hsl(32 55% 62%)"></span><span style="font-family:var(--mono);font-size:11px">32°</span></span></div>
+      <div class="btn primary" style="margin-top:14px;height:42px;font-size:14px">${ic("ext", "s")}Ouvrir la page</div>
+      <div class="label" style="margin-top:18px">Notes</div>
+      <div class="field" style="font-size:13px;line-height:1.55">Autolyse 1 h. <b>4 rabats</b> espacés de 30 min. Four à 250 °C, cocotte fermée 20 min.</div>
+      <div class="label" style="margin-top:16px;display:flex;justify-content:space-between"><span>Visuellement similaire</span><span style="color:var(--teal);text-transform:none;letter-spacing:0">Tout voir</span></div>
+      <div style="display:flex;gap:8px">${[B[3], B[7], B[5], B[0]].map((b, i) => `<div style="position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;flex-shrink:0">${photo(b)}<span style="position:absolute;bottom:4px;right:4px;font-family:var(--mono);font-size:9.5px;background:rgba(0,0,0,.55);color:#fff;border-radius:4px;padding:1px 4px">${[6, 9, 11, 14][i]}</span></div>`).join("")}</div>
+      <div class="label" style="margin-top:16px">Archive de la page</div>
+      <div class="list"><div class="li" style="padding:10px 12px;font-size:13px"><span class="ink-b">${ic("history", "s")}</span><span class="grow">Modifiée le 12 oct. — la recette a changé</span><span class="ink-c">${ic("chev-r", "s")}</span></div></div>
+    </div>
+  </div>`
+});
+
+screens.push({
+  title: "5 · Ajouter — depuis le partage du téléphone",
+  text: "Le cas d'usage n°1 sur mobile : « Partager → Muninn » depuis Safari, Instagram, n'importe où. La feuille récupère titre, image et couleur via /api/fetch-meta, comme le modal web.",
+  html: `
+  <div class="body">
+    <div class="topbar"><h1 class="title">All Bookmarks</h1></div>
+    <div class="grid" style="opacity:.9">${B.slice(0, 4).map(card).join("")}</div>
+    <div class="scrim"></div>
+    <div class="sheet">
+      <div class="grabber"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <span class="ink-b" style="font-size:15px">Annuler</span><span style="font-weight:650;font-size:16px">Add Bookmark</span><span style="color:var(--teal);font-weight:600;font-size:15px">Enregistrer</span></div>
+      <div class="field" style="display:flex;align-items:center;gap:8px;font-size:13px">${ic("link", "s")}<span style="flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis">https://www.dezeen.com/2026/10/yakisugi-cabin…</span><span style="color:var(--green)">${ic("check", "s")}</span></div>
+      <div style="display:flex;gap:12px;margin-top:12px">
+        <div style="position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;flex-shrink:0">${photo(B[7])}</div>
+        <div style="flex:1;min-width:0"><div class="field" style="font-size:13.5px;font-weight:600;padding:8px 10px">Cabane en bois brûlé (yakisugi)</div>
+          <p class="ink-b" style="font-size:12px;line-height:1.45;margin-top:6px">Une retraite de 18 m² au Japon, bardée de cèdre carbonisé.</p></div>
+      </div>
+      <div class="label" style="margin-top:16px">Collection</div>
+      <div class="chips" style="padding:0;flex-wrap:wrap"><span class="chip">📁 Atelier</span><span class="chip on">🏠 Maison</span><span class="chip">✈️ Voyages</span><span class="chip">+ Nouvelle</span></div>
+      <div class="label" style="margin-top:8px">Tags</div>
+      <div class="field" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 10px">${tags([["archi","orange"],["bois","green"]])}<span class="ink-c" style="font-size:13px">Add tag…</span></div>
+      <div class="label" style="margin-top:14px">Notes</div>
+      <div class="field ink-c" style="height:60px;font-size:13px">Notes…</div>
+    </div>
+  </div>`
+});
+
+const rv = [B[4], B[6], B[2]];
+screens.push({
+  title: "6 · Élagage",
+  text: "La file de revue en cartes à balayer : à droite garder, à gauche supprimer, vers le haut reporter de 90 jours. Les trois boutons restent là pour qui ne veut pas swiper.",
+  html: `
+  <div class="body">
+    <div class="topbar" style="justify-content:flex-start;gap:8px"><span style="color:var(--green)">${ic("sprout", "l")}</span><h1 class="title">Élagage</h1></div>
+    <p class="ink-b" style="font-size:13px;padding:0 18px 14px">7 bookmarks jamais rouverts depuis plus d'un an.</p>
+    <div style="position:relative;height:470px;margin:0 22px">
+      <div class="card" style="position:absolute;inset:18px 18px auto;height:430px;transform:scale(.92);opacity:.5"></div>
+      <div class="card" style="position:absolute;inset:9px 9px auto;height:440px;transform:scale(.96);opacity:.75"></div>
+      <div class="card" style="--accent:transparent;position:absolute;inset:0;height:450px;transform:rotate(-4deg) translateX(-14px);box-shadow:0 18px 40px -16px rgba(0,0,0,.35)">
+        <div class="img" style="height:290px">${photo(rv[1])}
+          <span style="position:absolute;top:18px;left:16px;border:2.5px solid var(--coral);color:var(--coral);background:rgba(255,255,255,.85);font-weight:800;font-size:15px;letter-spacing:.08em;padding:3px 10px;border-radius:8px;transform:rotate(-8deg)">SUPPRIMER</span></div>
+        <div class="meta" style="padding:14px">
+          <h3 style="font-size:16px">${rv[1].t}</h3>
+          <p class="note ink-b" style="font-size:12.5px">Collection d'affiches de Müller-Brockmann et ses contemporains.</p>
+          <p style="margin-top:10px;font-size:10px;text-transform:uppercase;letter-spacing:.08em" class="ink-c">Ajouté il y a 2 ans · jamais ouvert</p>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:center;gap:22px;margin-top:22px">
+      <span style="width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--muted);color:var(--coral)">${ic("trash", "l")}</span>
+      <span style="width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--muted);color:var(--orange)">${ic("clock", "l")}</span>
+      <span style="width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--muted);color:var(--green)">${ic("check", "l")}</span>
+    </div>
+    ${tabbar("review")}
+  </div>`
+});
+
+screens.push({
+  title: "7 · Discover",
+  text: "Un bookmark au hasard, image entière en haut et texte en dessous, comme la version web récente (le panneau séparé, pas d'image assombrie). Balayer pour le suivant.",
+  html: `
+  <div class="body">
+    <div class="topbar"><h1 class="title">Discover</h1><span class="iconbtn">${ic("shuffle", "s")}</span></div>
+    <div style="margin:0 18px;border-radius:18px;overflow:hidden;border:1px solid var(--muted);background:var(--surface)">
+      <div class="img" style="height:380px">${photo(B[1])}</div>
+      <div style="padding:16px">
+        <p class="ink-c" style="font-size:10.5px;text-transform:uppercase;letter-spacing:.08em">Sauvegardé il y a 14 mois · jamais rouvert</p>
+        <h2 style="font-size:19px;font-weight:650;margin-top:6px;line-height:1.25">${B[1].t}</h2>
+        <p class="ink-b" style="font-size:13px;line-height:1.5;margin-top:6px">Reine, Hamnøy, et la lumière bleue de 11 h du matin en janvier.</p>
+        <div style="display:flex;gap:4px;margin-top:10px">${tags([["voyage","teal"],["norvège","teal"]])}</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin:16px 18px 0"><div class="btn ghost" style="flex:1;font-size:14px">Suivant ${ic("chev-r", "s")}</div><div class="btn primary" style="flex:1;font-size:14px">${ic("ext", "s")}Ouvrir</div></div>
+    ${tabbar("discover")}
+  </div>`
+});
+
+const moreBody = (dark) => `
+  <div class="body more" style="padding:0 18px">
+    <div class="topbar" style="padding:4px 0 12px"><h1 class="title">Plus</h1>
+      <img src="../../public/badge-muninn.png" alt="" style="width:40px;height:40px;border-radius:10px" /></div>
+    <div class="list">
+      ${[["folder","Collections","12"],["tagi","Tags","48"],["glasses","Lentilles","Soir · active"],["chart","Stats",""],["graph","Graphe",""]].map(([i, l, v]) => `<div class="li"><span class="ico">${ic(i, "s")}</span><span class="grow">${l}</span><span class="ink-c" style="font-size:13px">${v}</span><span class="ink-c">${ic("chev-r", "s")}</span></div>`).join("")}
+    </div>
+    <div class="list" style="margin-top:14px">
+      ${[["monitor","Mur","Programmations"],["settings","Settings","Stockage, analyse"]].map(([i, l, v]) => `<div class="li"><span class="ico">${ic(i, "s")}</span><span class="grow">${l}</span><span class="ink-c" style="font-size:13px">${v}</span><span class="ink-c">${ic("chev-r", "s")}</span></div>`).join("")}
+    </div>
+    <div class="list" style="margin-top:14px">
+      <div class="li"><span class="ico">${ic("moon", "s")}</span><span class="grow">Thème sombre</span><span class="toggle ${dark ? "on" : ""}"></span></div>
+      <div class="li"><span class="ico">${ic("eyeoff", "s")}</span><span class="grow">Afficher le contenu NSFW</span><span class="toggle"></span></div>
+      <div class="li"><span class="ico" style="background:color-mix(in oklab, var(--coral) 13%, transparent);color:var(--coral)">${ic("shield", "s")}</span><span class="grow">Mode panique</span><span class="ink-c" style="font-size:13px">3 taps · Élagage</span><span class="ink-c">${ic("chev-r", "s")}</span></div>
+    </div>
+    <div class="list" style="margin-top:14px"><div class="li" style="color:var(--coral)"><span class="ico" style="background:color-mix(in oklab, var(--coral) 13%, transparent);color:var(--coral)">${ic("logout", "s")}</span><span class="grow">Sign out</span></div></div>
+    <p class="ink-c" style="font-size:11px;text-align:center;margin-top:10px">Synchronisé à l'instant · Code source (AGPL) · v0.1.0</p>
+    ${tabbar("more")}
+  </div>`;
+
+screens.push({
+  title: "8 · Plus",
+  text: "Tout ce que la sidebar web contenait en plus des onglets : collections, tags, lentilles, stats, graphe, mur, réglages, thème, NSFW, déconnexion. Le lien source AGPL reste visible.",
+  html: moreBody(false)
+});
+
+screens.push({
+  title: "9 · Accueil en thème sombre",
+  text: "Les valeurs sombres de globals.css : fond #14150f, surface #1d1e17, et les teintes du logo remontées pour le contraste. La couleur vient toujours des images, pas de l'interface.",
+  dark: true,
+  html: `
+  <div class="body">
+    <div class="topbar"><h1 class="title">All Bookmarks</h1>
+      <div style="display:flex;gap:8px"><span class="iconbtn">${ic("glasses", "s")}</span></div></div>
+    <div class="search">${ic("search", "s")}<span class="ink-c">Rechercher dans 1 284 bookmarks</span></div>
+    <div class="chips"><span class="chip">All</span><span class="chip on">image</span><span class="chip teal">#voyage ${ic("x", "xs")}</span></div>
+    <div class="spectrum"><span class="ink-c">${ic("palette", "s")}</span><div class="track"></div></div>
+    <div class="grid">${[B[1], B[6], B[3], B[5], B[2], B[7], B[0], B[4]].map(card).join("")}</div>
+    ${tabbar("home")}
+  </div>`
+});
+
+screens.push({
+  title: "10 · Plus, thème sombre",
+  text: "Même écran en sombre. Le badge du corbeau remplace le logo complet, trop petit à cette taille.",
+  dark: true,
+  html: moreBody(true)
+});
+
+/* ── Panic mode ───────────────────────────────────────────────────────── */
+const N = [
+  { t: "Galerie privée — série 12", h: 335, s: 38, l: 46, r: 1.3, tags: [["nsfw","coral"]], fav: 335 },
+  { t: "Archive perso, 2024", h: 290, s: 25, l: 38, r: .85, tags: [["nsfw","coral"]], fav: 290 },
+  { t: "Planche contact n°7", h: 10, s: 30, l: 55, r: 1.05, tags: [["nsfw","coral"]], fav: 10 },
+];
+const homeTop = (chips) => `
+    <div class="topbar"><h1 class="title">All Bookmarks</h1>
+      <div style="display:flex;gap:8px"><span class="iconbtn">${ic("glasses", "s")}</span></div></div>
+    <div class="search">${ic("search", "s")}<span class="ink-c">Rechercher dans 1 284 bookmarks</span></div>
+    <div class="chips">${chips}</div>
+    <div class="spectrum"><span class="ink-c">${ic("palette", "s")}</span><div class="track"></div></div>`;
+
+screens.push({
+  title: "11 · Mode panique — le geste",
+  text: "Trois taps rapides (moins de 600 ms entre chaque) sur l'onglet Élagage. Un tap seul ouvre Élagage comme d'habitude ; le premier tap n'y navigue qu'après le délai, donc le geste ne fait pas clignoter la page.",
+  html: `
+  <div class="body">${homeTop(`<span class="chip on">All</span><span class="chip">link</span><span class="chip">image</span><span class="chip">📁 Privé</span>`)}
+    <div class="grid">${[N[0], B[1], N[1], B[3], B[6], N[2], B[5]].map(card).join("")}</div>
+    ${tabbar("home", 7, true)}
+  </div>`
+});
+
+screens.push({
+  title: "12 · Mode panique — juste après",
+  text: "Le filtre NSFW est remis à « masqué », la recherche et les filtres sont vidés, l'app revient sur l'accueil. Aucun message à l'écran : juste une vibration courte, pour que personne à côté ne voie qu'il s'est passé quelque chose.",
+  html: `
+  <div class="body">${homeTop(`<span class="chip on">All</span><span class="chip">link</span><span class="chip">article</span><span class="chip">image</span><span class="chip">note</span>`)}
+    <div class="grid">${[B[1], B[3], B[6], B[5], B[0], B[2], B[4]].map(card).join("")}</div>
+    ${tabbar("home")}
+  </div>`
+});
+
+const row = (label, right) => `<div class="li"><span class="grow">${label}</span>${right}</div>`;
+const tick = `<span style="color:var(--teal)">${ic("check", "s")}</span>`;
+screens.push({
+  title: "13 · Réglage du mode panique",
+  text: "Dans Plus → Mode panique. On choisit le bouton, le nombre de taps et ce qui se passe. Réafficher le NSFW ensuite demande Face ID : sinon n'importe qui annulerait le geste en un tap.",
+  html: `
+  <div class="body" style="padding:0 18px">
+    <div class="topbar" style="padding:4px 0 6px;justify-content:flex-start;gap:6px"><span style="margin-left:-6px">${ic("chev-l", "l")}</span><h1 class="title" style="font-size:24px">Mode panique</h1></div>
+    <div class="list">${row(`<b style="font-weight:600">Activé</b>`, `<span class="toggle on"></span>`)}</div>
+    <div class="label" style="margin:16px 0 6px">Déclencheur</div>
+    <div class="list">
+      ${row("Onglet Élagage", tick)}${row("Onglet Discover", "")}${row("Titre de la page", "")}${row("Secouer le téléphone", "")}
+    </div>
+    <div class="label" style="margin:16px 0 6px">Nombre de taps</div>
+    <div class="seg"><span>2</span><span class="on">3</span><span>4</span></div>
+    <div class="label" style="margin:16px 0 6px">Ensuite</div>
+    <div class="list">
+      ${row("Masquer le NSFW partout", `<span class="toggle on" style="opacity:.5"></span>`)}
+      ${row("Revenir à l'accueil", `<span class="toggle on"></span>`)}
+      ${row("Vider recherche et filtres", `<span class="toggle on"></span>`)}
+      ${row("Face ID pour réafficher", `<span class="toggle on"></span>`)}
+    </div>
+    <p class="ink-b" style="font-size:11.5px;line-height:1.5;margin-top:10px">Le réglage NSFW est en base : le site web le masque aussi. Passe aussi par-dessus une lentille programmée qui forcerait l'affichage.</p>
+  </div>`
+});
+
+document.getElementById("board").innerHTML = screens.map((s) => `
+  <figure>
+    <div class="phone${s.dark ? " dark" : ""}"><div class="screen">${status}${s.html}<span class="home-ind"></span></div></div>
+    <figcaption><b>${s.title}</b>${s.text}</figcaption>
+  </figure>`).join("");
+</script>
+</body>
+</html>

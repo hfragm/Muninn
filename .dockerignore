@@ -1,0 +1,12 @@
+.git
+.next
+node_modules
+.env
+.env.*
+!.env.example
+public/uploads
+Dockerfile
+docker-compose.yml
+README.md
+# The phone app is built separately; the site image never needs it.
+mobile

@@ -1,0 +1,143 @@
+/*
+  The site's « Clear » look, in plain CSS: white surfaces in soft relief,
+  fields pressed in, teal for what is chosen. Same tokens as app/globals.css,
+  dark palette included.
+*/
+:root {
+  --teal: #0a7d76;
+  --coral: #d2462a;
+  --ink: #1e1b3a;
+  --sub: #5b5d7e;
+  --paper: #ffffff;
+  --muted: #eceef5;
+  --hi: rgba(255, 255, 255, 0.95);
+  --lo: rgba(98, 106, 160, 0.42);
+  --face: linear-gradient(145deg, #ffffff 0%, #f7f8fc 55%, #eef0f7 100%);
+  --relief-in: inset 1px 1px 0 rgba(255, 255, 255, 1), inset -2px -2px 5px rgba(98, 106, 160, 0.12);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --teal: #3fd0c4;
+    --coral: #ff8a70;
+    --ink: #e9ebf7;
+    --sub: #a3a6c8;
+    --paper: #1b1a2e;
+    --muted: #2a2942;
+    --hi: rgba(255, 255, 255, 0.05);
+    --lo: rgba(0, 0, 0, 0.55);
+    --face: linear-gradient(145deg, #262540 0%, #1f1e35 100%);
+    --relief-in: inset 1px 1px 0 rgba(255, 255, 255, 0.06), inset -2px -2px 5px rgba(0, 0, 0, 0.3);
+    color-scheme: dark;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+.raised {
+  background: var(--face);
+  box-shadow: -4px -4px 10px var(--hi), 6px 8px 16px var(--lo), var(--relief-in);
+  border: 0;
+}
+.inset {
+  background: var(--paper);
+  box-shadow: inset 4px 4px 10px var(--lo), inset -4px -4px 9px var(--hi);
+  border: 0;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.btn {
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.btn.primary {
+  background: var(--teal);
+  color: #fff;
+  border: 0;
+}
+.btn.quiet {
+  color: var(--sub);
+}
+.field {
+  width: 100%;
+  border-radius: 16px;
+  padding: 9px 14px;
+  outline: none;
+}
+.field:focus {
+  box-shadow: inset 4px 4px 10px var(--lo), inset -4px -4px 9px var(--hi), 0 0 0 2px color-mix(in srgb, var(--teal) 40%, transparent);
+}
+.label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sub);
+}
+.hint {
+  font-size: 11px;
+  color: var(--sub);
+  margin: 4px 4px 0;
+}
+.error {
+  color: var(--coral);
+  font-weight: 600;
+  font-size: 12px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--sub);
+  border: 1px solid transparent;
+}
+.chip[aria-pressed="true"] {
+  color: var(--teal);
+  border-color: var(--teal);
+  background: color-mix(in srgb, var(--teal) 14%, var(--paper));
+  box-shadow: none;
+}
+.chip .x {
+  font-size: 10px;
+}
+.mono {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 11px;
+  color: var(--sub);
+}
+[hidden] {
+  display: none !important;
+}

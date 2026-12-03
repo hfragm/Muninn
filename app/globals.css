@@ -1,0 +1,364 @@
+@import "tailwindcss";
+
+/*
+  The app switches theme with data-theme on <html>, not the media query Tailwind
+  assumes. Declaring the variant lets components use dark: utilities, which sit
+  in the utilities layer where they belong.
+
+  The logo previously swapped via .dark-hidden/.light-hidden rules in @layer
+  base. Utilities beat base, so Tailwind's own `block` overrode `display: none`
+  and both artworks rendered stacked — in dark mode that painted the dark-text
+  wordmark on a dark ground, i.e. an invisible logo.
+*/
+@custom-variant dark (&:where(html[data-theme="dark"], html[data-theme="dark"] *));
+
+/*
+  ── Muninn « Clear » ────────────────────────────────────────────────────────
+  The redesign shared with the phone app (mobile/src/lib/theme.ts), same
+  values. A porcelain ground, ink text, colour from the images and a few vivid
+  touches (prune, fuchsia, soleil, corail, ciel). Three materials:
+    .raised  soft relief, for controls and cards;
+    .inset   pressed in, for fields, tracks and selected states;
+    .glass   clear glass, no blur: content stays sharp behind it.
+  Titles are cut into paper (components/PaperTitle.tsx).
+
+  Token names are unchanged so every component keeps working; the values and
+  a few new tokens (sub, well, prune…) are what changed.
+  ──────────────────────────────────────────────────────────────────────────── */
+
+@theme {
+  --color-muninn-teal: #0a7d76;
+  --color-muninn-coral: #d2462a;
+  --color-muninn-orange: #a86e00;
+  --color-muninn-green: #0e8a60;
+
+  --color-muninn-ink: #1e1b3a;
+  --color-muninn-paper: #ffffff;
+  --color-muninn-muted: #eceef5;
+  --color-muninn-surface: #ffffff;
+  --color-muninn-sub: #5b5d7e;
+  --color-muninn-well: #ffffff;
+
+  --color-muninn-prune: #6e4bff;
+  --color-muninn-fuchsia: #e23da8;
+  --color-muninn-soleil: #ffb43c;
+  --color-muninn-corail: #ff6a4d;
+  --color-muninn-ciel: #2f9bff;
+
+  --shadow-hi: rgba(255, 255, 255, 0.95);
+  /* White on white leaves only the dark side to show the relief: stronger than before (0.24) so it reads. */
+  --shadow-lo: rgba(98, 106, 160, 0.42);
+  /* The convex face of a raised control: lit top left, shaded bottom right. */
+  --relief-face: linear-gradient(145deg, #ffffff 0%, #f7f8fc 55%, #eef0f7 100%);
+  --relief-in: inset 1px 1px 0 rgba(255, 255, 255, 1), inset -2px -2px 5px rgba(98, 106, 160, 0.12);
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-archivo-black), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Type scale — 1.25 from 0.75rem. Data and metadata live at the bottom two
+     steps, which is most of this interface. */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1.45;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.6;
+  --text-lg: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.25rem;
+}
+
+@layer base {
+  /* Nuit: the same materials on a night ground. */
+  html[data-theme="dark"] {
+    --color-muninn-teal: #3fd0c4;
+    --color-muninn-coral: #ff8a70;
+    --color-muninn-orange: #ffc660;
+    --color-muninn-green: #4cd483;
+    --color-muninn-ink: #e9ebf7;
+    --color-muninn-paper: #0f1020;
+    --color-muninn-muted: #262946;
+    --color-muninn-surface: #15172b;
+    --color-muninn-sub: #9ea1c4;
+    --color-muninn-well: #0b0c19;
+    --color-muninn-prune: #9a80ff;
+    --color-muninn-fuchsia: #f06bc0;
+    --color-muninn-soleil: #ffc660;
+    --color-muninn-corail: #ff8a70;
+    --color-muninn-ciel: #5db2ff;
+    --shadow-hi: rgba(255, 255, 255, 0.06);
+    --shadow-lo: rgba(0, 0, 0, 0.6);
+    --relief-face: none;
+    --relief-in: inset 1px 1px 0 rgba(255, 255, 255, 0.06), inset -2px -2px 5px rgba(0, 0, 0, 0.3);
+  }
+
+  html,
+  body {
+    height: 100%;
+    background-color: var(--color-muninn-paper);
+    color: var(--color-muninn-ink);
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  /* Numbers are load-bearing here: hash distances, hue degrees, dates, counts.
+     Tabular figures stop them jittering as they update. */
+  .font-mono,
+  code {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "ss01";
+  }
+
+  /* Quality floor: keyboard focus must always be visible. Components that
+     style their own ring opt out with focus-visible:ring-0. */
+  :focus-visible {
+    outline: 2px solid var(--color-muninn-teal);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-muninn-teal) 28%, transparent);
+  }
+
+  /* The masonry grid scrolls a lot; keep the scrollbar from drawing attention. */
+  @supports (scrollbar-width: thin) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--color-muninn-muted) transparent;
+    }
+  }
+}
+
+/*
+  The three materials of the redesign, as utilities so variants apply
+  (hover:raised-sm, md:inset…).
+*/
+@utility raised {
+  background-color: var(--color-muninn-surface);
+  background-image: var(--relief-face);
+  box-shadow: -7px -7px 16px var(--shadow-hi), 10px 12px 24px var(--shadow-lo), var(--relief-in);
+  /* The phone's press: a springy settle, the relief easing in and out with it.
+     The press uses the scale property and the lift a transform, so neither
+     fights Tailwind's translate-* centring (the mobile + button). */
+  transition:
+    scale 180ms cubic-bezier(0.34, 1.45, 0.5, 1),
+    transform 180ms cubic-bezier(0.34, 1.45, 0.5, 1),
+    box-shadow 180ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+  /* Repeated on the clickable form: its higher specificity beats a
+     transition-colors/transition-all left on the element, which would
+     otherwise drop the spring. */
+  &:is(button, a, [role="button"]) {
+    transition:
+      scale 180ms cubic-bezier(0.34, 1.45, 0.5, 1),
+      transform 180ms cubic-bezier(0.34, 1.45, 0.5, 1),
+      box-shadow 180ms ease,
+      background-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+  &:is(button, a, [role="button"]):not(:disabled) {
+    cursor: pointer;
+  }
+  &:is(button, a, [role="button"]):not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: -8px -8px 18px var(--shadow-hi), 12px 15px 28px var(--shadow-lo), var(--relief-in);
+  }
+  &:is(button, a, [role="button"]):not(:disabled):active {
+    transform: none;
+    scale: 0.96;
+    box-shadow: -3px -3px 8px var(--shadow-hi), 4px 5px 10px var(--shadow-lo), var(--relief-in);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:is(button, a, [role="button"]):hover,
+    &:is(button, a, [role="button"]):active {
+      transform: none;
+      scale: none;
+    }
+  }
+}
+@utility raised-sm {
+  background-color: var(--color-muninn-surface);
+  background-image: var(--relief-face);
+  box-shadow: -4px -4px 10px var(--shadow-hi), 6px 8px 16px var(--shadow-lo), var(--relief-in);
+  transition:
+    scale 180ms cubic-bezier(0.34, 1.45, 0.5, 1),
+    transform 180ms cubic-bezier(0.34, 1.45, 0.5, 1),
+    box-shadow 180ms ease,
+    background-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+  /* Repeated on the clickable form: its higher specificity beats a
+     transition-colors/transition-all left on the element, which would
+     otherwise drop the spring. */
+  &:is(button, a, [role="button"]) {
+    transition:
+      scale 180ms cubic-bezier(0.34, 1.45, 0.5, 1),
+      transform 180ms cubic-bezier(0.34, 1.45, 0.5, 1),
+      box-shadow 180ms ease,
+      background-color 150ms ease,
+      color 150ms ease,
+      opacity 150ms ease;
+  }
+  &:is(button, a, [role="button"]):not(:disabled) {
+    cursor: pointer;
+  }
+  &:is(button, a, [role="button"]):not(:disabled):hover {
+    transform: translateY(-1px);
+    box-shadow: -5px -5px 12px var(--shadow-hi), 8px 10px 20px var(--shadow-lo), var(--relief-in);
+  }
+  &:is(button, a, [role="button"]):not(:disabled):active {
+    transform: none;
+    scale: 0.96;
+    box-shadow: -2px -2px 5px var(--shadow-hi), 3px 3px 7px var(--shadow-lo), var(--relief-in);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    &:is(button, a, [role="button"]):hover,
+    &:is(button, a, [role="button"]):active {
+      transform: none;
+      scale: none;
+    }
+  }
+}
+@utility inset {
+  background-color: var(--color-muninn-well);
+  box-shadow: inset 4px 4px 10px var(--shadow-lo), inset -4px -4px 9px var(--shadow-hi);
+}
+@utility glass {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.16));
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow: inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.95), inset -1px -1px 0 rgba(255, 255, 255, 0.45), 0 10px 26px rgba(30, 27, 58, 0.16);
+  &:where(html[data-theme="dark"] *) {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.03) 45%, rgba(255, 255, 255, 0.07));
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 1.5px 1.5px 0 rgba(255, 255, 255, 0.25), 0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+}
+
+@layer components {
+
+  /*
+    Typography for rendered markdown notes. react-markdown emits bare tags, and
+    Tailwind's preflight strips their default styling, so without this a note
+    renders as one undifferentiated block.
+  */
+  /*
+    A pasted link is one unbreakable word, and a tracking-laden one runs to
+    hundreds of characters: it left the note card and ran off the page
+    (from dev f64c5ea). On the container, so any long token (a hash, a path)
+    wraps too; break-word only breaks a word that would overflow.
+  */
+  .prose-muninn { overflow-wrap: break-word; }
+  .prose-muninn > :first-child { margin-top: 0; }
+  .prose-muninn > :last-child { margin-bottom: 0; }
+  .prose-muninn p { margin-block: 0.6em; }
+  .prose-muninn h1,
+  .prose-muninn h2,
+  .prose-muninn h3 {
+    margin-block: 1.1em 0.4em;
+    font-weight: 650;
+    line-height: 1.25;
+    color: var(--color-muninn-ink);
+  }
+  .prose-muninn h1 { font-size: 1.25em; }
+  .prose-muninn h2 { font-size: 1.1em; }
+  .prose-muninn h3 { font-size: 1em; }
+  .prose-muninn ul,
+  .prose-muninn ol { margin-block: 0.6em; padding-inline-start: 1.4em; }
+  .prose-muninn ul { list-style: disc; }
+  .prose-muninn ol { list-style: decimal; }
+  .prose-muninn li { margin-block: 0.2em; }
+  .prose-muninn a {
+    color: var(--color-muninn-teal);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .prose-muninn code {
+    border-radius: 0.25rem;
+    background: var(--color-muninn-muted);
+    padding: 0.1em 0.35em;
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+  }
+  .prose-muninn pre {
+    overflow-x: auto;
+    border-radius: 0.5rem;
+    background: var(--color-muninn-muted);
+    padding: 0.75rem 1rem;
+    margin-block: 0.8em;
+  }
+  .prose-muninn pre code { background: none; padding: 0; }
+  .prose-muninn blockquote {
+    margin-block: 0.8em;
+    border-inline-start: 3px solid var(--color-muninn-teal);
+    padding-inline-start: 0.9em;
+    color: color-mix(in oklab, var(--color-muninn-ink) 65%, transparent);
+    font-style: italic;
+  }
+  .prose-muninn hr { margin-block: 1.2em; border-color: var(--color-muninn-muted); }
+  .prose-muninn table { width: 100%; margin-block: 0.8em; border-collapse: collapse; }
+  .prose-muninn th,
+  .prose-muninn td {
+    border: 1px solid var(--color-muninn-muted);
+    padding: 0.35em 0.6em;
+    text-align: start;
+  }
+  .prose-muninn th { background: var(--color-muninn-muted); font-weight: 600; }
+  .prose-muninn input[type="checkbox"] { margin-inline-end: 0.4em; }
+}
+
+@layer utilities {
+  /*
+    Signature: a card's dominant colour bleeds in as a hairline on hover.
+    This is the one place the chrome admits colour, and it comes from the
+    content — the thesis, made visible at the point of interaction.
+    Driven by --card-accent, set inline per card.
+  */
+  .card-accent-bleed {
+    position: relative;
+  }
+  .card-accent-bleed::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: 2px;
+    border-end-start-radius: inherit;
+    border-end-end-radius: inherit;
+    background: var(--card-accent, transparent);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+  .group:hover .card-accent-bleed::after,
+  .group:focus-within .card-accent-bleed::after {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@keyframes slidein {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}

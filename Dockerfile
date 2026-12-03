@@ -1,0 +1,50 @@
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm install --prefer-offline
+
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm run build
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+
+COPY --from=builder /app/public ./public
+RUN mkdir -p ./public/uploads /data/media
+# Videos (lib/media.ts). Mount a volume here, or they go with the container.
+ENV MUNINN_MEDIA_DIR=/data/media
+
+COPY --from=builder /app/.next/standalone ./
+COPY --from=builder /app/.next/static ./.next/static
+
+# The server runs as the unprivileged `node` user (uid 1000, shipped with the
+# image): the process that parses untrusted HTML and downloads remote images
+# cannot rewrite its own code, which stays owned by root.
+#
+# It writes to three places only. The entrypoint starts as root just long
+# enough to hand those to `node` (volumes mounted from an older, root-run
+# container are owned by root), then drops privileges with su-exec.
+RUN apk add --no-cache su-exec \
+    && mkdir -p ./.next/cache \
+    && chown -R node:node ./public/uploads ./.next/cache /data/media
+COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod 755 /usr/local/bin/docker-entrypoint.sh
+
+EXPOSE 3000
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+
+# « Listening » is not « working »: /api/health runs a real query and answers
+# 503 without the database. No redirect following, so a 307 to /login can
+# never pass for healthy.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD node -e "require('http').get({host:'127.0.0.1',port:process.env.PORT||3000,path:'/api/health'},r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
+
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["node", "server.js"]

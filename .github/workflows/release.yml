@@ -1,0 +1,87 @@
+# Builds the signed release APK, by hand from the Actions tab. The APK the
+# server offers on the showcase page lives in public/download/ (see MUNINN_APK).
+#
+# The release APK can also be built on a Mac with the same key: see
+# mobile/README.md.
+#
+# Signing: the four MUNINN_UPLOAD_* secrets hold the dedicated release key
+# (see mobile/README.md). Every APK must be signed with the same key, or
+# phones refuse to install it over the previous version.
+name: Release
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    outputs:
+      name: ${{ steps.apk.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      # GitHub's Ubuntu image already carries the Android SDK. The
+      # android-actions/setup-android@v3 step now fails on it (its sdkmanager
+      # check stops at the image's newer cmdline-tools), so only the licences
+      # are accepted here, with the SDK already in place.
+      - name: Accept the Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - run: npm install --no-audit --no-fund
+
+      - name: Unpack the release key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MUNINN_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.MUNINN_UPLOAD_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MUNINN_UPLOAD_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.MUNINN_UPLOAD_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::MUNINN_UPLOAD_KEYSTORE_BASE64 is missing: a release APK must be signed with the dedicated key."
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          {
+            echo "MUNINN_UPLOAD_STORE_FILE=$RUNNER_TEMP/upload.jks"
+            echo "MUNINN_UPLOAD_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "MUNINN_UPLOAD_KEY_ALIAS=$KEY_ALIAS"
+            echo "MUNINN_UPLOAD_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Generate the native project
+        run: npx expo prebuild -p android --clean
+
+      - name: Build
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Name the APK after its version
+        id: apk
+        run: |
+          version=$(node -p "require('./app.json').expo.version")
+          mv android/app/build/outputs/apk/release/app-release.apk "muninn-$version.apk"
+          echo "name=muninn-$version.apk" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: muninn-apk
+          path: mobile/${{ steps.apk.outputs.name }}

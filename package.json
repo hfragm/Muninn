@@ -1,0 +1,70 @@
+{
+  "name": "muninn",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "seed": "tsx scripts/seed.ts",
+    "setup": "npm run seed",
+    "migrate:images": "tsx scripts/migrate-images-to-s3.ts",
+    "backfill:colors": "tsx scripts/backfill-colors.ts",
+    "backfill:dimensions": "tsx scripts/backfill-dimensions.ts",
+    "snapshot:all": "tsx scripts/snapshot-all.ts",
+    "gc:storage": "tsx scripts/gc-storage.ts",
+    "extension:zip": "node scripts/extension-zip.mjs",
+    "stripe:setup": "tsx scripts/stripe-setup.ts",
+    "predev": "npm run clean",
+    "prebuild": "npm run clean",
+    "clean": "rm -rf .next && find . -name '._*' -not -path './node_modules/*' -delete 2>/dev/null || true",
+    "migration:generate": "tsx node_modules/typeorm/cli.js migration:generate -p -d scripts/data-source.ts",
+    "migration:run": "tsx node_modules/typeorm/cli.js migration:run -d scripts/data-source.ts",
+    "migration:revert": "tsx node_modules/typeorm/cli.js migration:revert -d scripts/data-source.ts",
+    "migration:show": "tsx node_modules/typeorm/cli.js migration:show -d scripts/data-source.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.1098.0",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "clsx": "^2.1.1",
+    "dotenv": "^17.4.2",
+    "framer-motion": "^12.38.0",
+    "lucide-react": "^1.8.0",
+    "next": "16.2.12",
+    "next-auth": "^5.0.0-beta.32",
+    "openmoji": "17.0.0",
+    "pg": "^8.20.0",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "react-force-graph-2d": "^1.29.1",
+    "react-markdown": "^10.1.0",
+    "reflect-metadata": "^0.2.2",
+    "remark-gfm": "^4.0.1",
+    "stripe": "^23.2.0",
+    "tailwind-merge": "^3.5.0",
+    "tsx": "^4.23.5",
+    "typeorm": "^0.3.31"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "emojibase-data": "18.0.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.12",
+    "iconoir": "7.12.2",
+    "playwright": "^1.62.1",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  },
+  "overrides": {
+    "postcss": "^8.5.25",
+    "next": {
+      "sharp": "^0.35.3"
+    }
+  }
+}

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Muninn — options</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    main { max-width: 520px; margin: 32px auto; padding: 0 16px; }
+    header { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    header img { width: 40px; height: 40px; }
+    h1 { font-size: 20px; margin: 0; }
+    section { border-radius: 24px; padding: 20px; margin-bottom: 18px; }
+    h2 { font-size: 15px; margin: 0 0 10px; }
+    form > * + * { margin-top: 10px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .status { font-size: 13px; }
+    .status strong { color: var(--teal); }
+    label.check { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; }
+    label.check input { margin-top: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icons/icon-128.png" alt="">
+      <div>
+        <h1>Muninn</h1>
+        <div class="hint" style="margin:0">Enregistrer depuis le navigateur</div>
+      </div>
+    </header>
+
+    <section class="raised">
+      <h2>Ton serveur</h2>
+      <div id="connected" hidden>
+        <p class="status">Connecté en tant que <strong id="who"></strong> sur <span id="where" class="mono"></span>.</p>
+        <div class="row">
+          <button id="logout" class="btn raised" type="button">Se déconnecter</button>
+        </div>
+      </div>
+      <form id="login" hidden>
+        <div>
+          <label class="label" for="server">Adresse du serveur</label>
+          <input id="server" class="field inset" type="url" placeholder="https://muninn.exemple.fr" required autocomplete="url">
+          <p class="hint">Celle que tu ouvres dans ton navigateur (Réglages → Capture la donne).</p>
+        </div>
+        <div>
+          <label class="label" for="email">E-mail</label>
+          <input id="email" class="field inset" type="email" required autocomplete="username">
+        </div>
+        <div>
+          <label class="label" for="password">Mot de passe</label>
+          <input id="password" class="field inset" type="password" required autocomplete="current-password">
+          <p class="hint">Envoyé une fois à ton serveur pour obtenir un jeton ; l'extension ne garde que le jeton.</p>
+        </div>
+        <div class="row">
+          <button class="btn primary" type="submit" id="submit">Se connecter</button>
+          <span id="login-error" class="error" role="alert"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="raised">
+      <h2>Images</h2>
+      <label class="check">
+        <input id="all-sites" type="checkbox">
+        <span>
+          Télécharger les images depuis le navigateur sur tous les sites.
+          <span class="hint" style="display:block;margin:4px 0 0">
+            Utile pour les boutiques que ton serveur ne peut pas lire (Cloudflare…) : l'extension récupère l'image elle-même et l'envoie.
+            Sans cette autorisation, elle le fait quand le site le permet, et sinon ton serveur garde l'adresse de l'image.
+            Le navigateur te demandera de confirmer.
+          </span>
+        </span>
+      </label>
+    </section>
+
+    <section class="raised">
+      <h2>Raccourci</h2>
+      <p class="hint" style="margin:0">
+        <strong>Alt+Maj+M</strong> ouvre le panneau. Pour le changer : <span class="mono">chrome://extensions/shortcuts</span> (Chrome, Edge, Brave)
+        ou « Gérer les raccourcis » dans <span class="mono">about:addons</span> (Firefox).
+      </p>
+    </section>
+  </main>
+  <script src="lib/api.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>
