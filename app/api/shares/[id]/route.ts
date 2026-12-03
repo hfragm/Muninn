@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server"
 import { getDB } from "@/lib/db"
 import { BookmarkShareEntity } from "@/lib/entities/social.entity"
-import { resolveNsfwView, type NsfwView } from "@/lib/nsfw"
+import { PIN_REQUIRED, resolveNsfwView, revealedView } from "@/lib/nsfw"
 import { currentUser, unauthorized } from "@/lib/session"
 import { shareAccess, viewShare } from "@/lib/shares"
 
@@ -21,7 +21,8 @@ export async function GET(request: Request, { params }: Params) {
   if (!access) return notFound()
   const { searchParams } = new URL(request.url)
   const view = await resolveNsfwView(user.id, searchParams)
-  const out: NsfwView = view === "veil" && searchParams.get("reveal") === "1" ? "show" : view
+  const out = await revealedView(user.id, searchParams, view)
+  if (out === "locked") return NextResponse.json(PIN_REQUIRED, { status: 403 })
   const share = await viewShare(user.id, access.share, out)
   return share ? NextResponse.json(share) : notFound()
 }

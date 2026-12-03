@@ -2,7 +2,8 @@ import { domainToUnicode } from "node:url"
 import { NextResponse } from "next/server"
 import { getDB } from "@/lib/db"
 import { NsfwSiteEntity } from "@/lib/entities/nsfw-site.entity"
-import { listSensitiveSites } from "@/lib/nsfw"
+import { listSensitiveSites, PIN_REQUIRED } from "@/lib/nsfw"
+import { mayLoosen } from "@/lib/nsfw-lock"
 import { MAX_SITES, normalizeDomain } from "@/lib/nsfw-sites"
 import { currentUser, unauthorized } from "@/lib/session"
 import { forgetWallPlaylist } from "@/lib/wall"
@@ -14,7 +15,7 @@ import { forgetWallPlaylist } from "@/lib/wall"
  *   GET                       → { sites: [{ domain, unicode }] }
  *   POST   { domain }         → adds it (« OnlyFans.com », a full address, an
  *                               international name: all normalised), { sites }
- *   DELETE ?domain=…          → removes it, { sites }
+ *   DELETE ?domain=…          → removes it, { sites } (with a code: inside a window)
  */
 export async function GET() {
   const user = await currentUser()
@@ -50,6 +51,9 @@ export async function DELETE(request: Request) {
   const raw = new URL(request.url).searchParams.get("domain") ?? ""
   const domain = normalizeDomain(raw)
   if (!domain) return NextResponse.json({ error: "Site introuvable." }, { status: 404 })
+  // Removing a site brings its plumes out in clear: with a code, only inside
+  // a window (lib/nsfw-lock.ts). Adding one is always allowed.
+  if (!(await mayLoosen(user.id))) return NextResponse.json(PIN_REQUIRED, { status: 403 })
   const db = await getDB()
   await db.getRepository(NsfwSiteEntity).delete({ userId: user.id, domain })
   forgetWallPlaylist(user.id)

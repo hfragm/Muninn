@@ -42,6 +42,11 @@ export interface User {
   termsAcceptedAt?: Date | null
   /** When the 18+ notice was answered (and the NSFW choice made). */
   nsfwPromptedAt?: Date | null
+  /** The code guarding « Visible », scrypt-hashed like the password (lib/nsfw-lock.ts). Null: none. */
+  nsfwPinHash?: string | null
+  /** Wrong codes in a row, and the date before which no code is checked. */
+  nsfwPinFailures: number
+  nsfwPinLockedUntil?: Date | null
   /** Shown instead of the handle when set. */
   displayName?: string | null
   bio?: string | null
@@ -94,6 +99,10 @@ export const UserEntity = new EntitySchema<User>({
     ageConfirmedAt: { type: "timestamp", nullable: true },
     termsAcceptedAt: { type: "timestamp", nullable: true },
     nsfwPromptedAt: { type: "timestamp", nullable: true },
+    // Never selected by default: the hash stays out of every account read.
+    nsfwPinHash: { type: "varchar", length: 200, nullable: true, select: false },
+    nsfwPinFailures: { type: "int", default: 0 },
+    nsfwPinLockedUntil: { type: "timestamp", nullable: true },
     displayName: { type: "varchar", length: 60, nullable: true },
     bio: { type: "varchar", length: 500, nullable: true },
     avatar: { type: "varchar", length: 500, nullable: true },

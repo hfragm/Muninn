@@ -7,7 +7,8 @@ import { parseAnalysis } from "@/lib/image-analysis"
 import { mediaPath } from "@/lib/media"
 import { parseIcon } from "@/lib/icons"
 import { parsePlace } from "@/lib/place"
-import { excludeNsfw, listSensitiveSites, resolveNsfwView, sensitiveIds, veilOne, type NsfwView } from "@/lib/nsfw"
+import { excludeNsfw, listSensitiveSites, PIN_REQUIRED, resolveNsfwView, revealedView, sensitiveIds, veilOne, type NsfwView } from "@/lib/nsfw"
+import { mayLoosen } from "@/lib/nsfw-lock"
 import { matchingSite } from "@/lib/nsfw-sites"
 import { ListItemEntity } from "@/lib/entities/list.entity"
 import { UserEntity } from "@/lib/entities/user.entity"
@@ -41,8 +42,10 @@ export async function GET(
   if (view === "hide") excludeNsfw(qb, "b")
   // `reveal=1`: the person asked to see this one plume (a click or a hold on
   // its veil). Honoured only where the request may include sensitive plumes
-  // at all; a veiled list stays veiled, this single answer is in clear.
-  const out: NsfwView = view === "veil" && searchParams.get("reveal") === "1" ? "show" : view
+  // at all; a veiled list stays veiled, this single answer is in clear. With
+  // a code, only inside an open window (lib/nsfw-lock.ts).
+  const out = await revealedView(user.id, searchParams, view)
+  if (out === "locked") return NextResponse.json(PIN_REQUIRED, { status: 403 })
 
   const bookmark = await qb.getOne()
   if (bookmark) {
@@ -109,6 +112,14 @@ export async function PUT(
   const repo = db.getRepository(BookmarkEntity)
   const bookmark = await repo.findOne({ where: { id, userId: user.id }, relations: { tags: true, collections: true } })
   if (!bookmark) return NextResponse.json({ error: "Not found" }, { status: 404 })
+
+  // A sensitive plume is edited only by someone who may see it: with a code,
+  // inside an open window. Otherwise unmarking it, or taking its NSFW tag
+  // off, would be a way around the code. Marking it is always allowed.
+  const onlyMarks = Object.keys(body).every((k) => k === "nsfw") && body.nsfw === true
+  if (!onlyMarks && !(await mayLoosen(user.id)) && (await sensitiveIds([id])).has(id)) {
+    return NextResponse.json(PIN_REQUIRED, { status: 403 })
+  }
 
   if (tagIds !== undefined) {
     bookmark.tags = tagIds.length

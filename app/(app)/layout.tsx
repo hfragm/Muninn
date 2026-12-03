@@ -11,8 +11,7 @@ import { getDB } from "@/lib/db"
 import { BookmarkEntity } from "@/lib/entities/bookmark.entity"
 import { CollectionEntity } from "@/lib/entities/collection.entity"
 import { TagEntity } from "@/lib/entities/tag.entity"
-import { excludeNsfw } from "@/lib/nsfw"
-import { getSetting } from "@/lib/settings"
+import { excludeNsfw, resolveNsfwView } from "@/lib/nsfw"
 import { redirect } from "next/navigation"
 import { Suspense } from "react"
 
@@ -24,12 +23,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const db = await getDB()
 
-  // This is a server component, so there is no query string to read — the stored
-  // setting is the only source. It previously queried both tables ungated, which
-  // meant NSFW collections stayed in the sidebar and shipped in the HTML source.
-  // The Sidebar also filters client-side so toggling feels instant; this is what
+  // This is a server component, so there is no query string to read: the
+  // stored setting decides, through resolveNsfwView like every route, so a lens
+  // and the lock (lib/nsfw-lock.ts: is this browser's window still open?) count
+  // too. It previously queried both tables ungated, which meant NSFW
+  // collections stayed in the sidebar and shipped in the HTML source. The
+  // Sidebar also filters client-side so toggling feels instant; this is what
   // stops the data reaching the browser at all.
-  const includeNsfw = (await getSetting(user.id, "nsfwEnabled")) === true
+  const includeNsfw = (await resolveNsfwView(user.id, new URLSearchParams())) === "show"
 
   const rawCollections = await db.getRepository(CollectionEntity).find({
     where: includeNsfw ? { userId: user.id } : { userId: user.id, nsfw: false },

@@ -47,6 +47,12 @@ import { getSetting } from "./settings"
  *      a stale tab, a bookmarked URL or a hand-written request used to be
  *      served everything with the setting off.
  *   6. No parameter — the stored setting.
+ *
+ * Wherever the answer would be `show` (2, 5, 6), the lock has the last word
+ * (lib/nsfw-lock.ts): an account with a code or an inactivity timeout gets
+ * `show` only from a request carrying an open window, and `hide` otherwise.
+ * The client cannot open the gate by asking, nor keep it open by leaving a
+ * tab running.
  */
 export type NsfwView = "hide" | "veil" | "show"
 
@@ -54,8 +60,16 @@ export async function resolveNsfwView(userId: string, searchParams: URLSearchPar
   const { isAdult } = await import("./accounts")
   if (!(await isAdult(userId))) return "hide"
 
+  // Everything that would answer « show » goes through the lock: with a code
+  // or a timeout, only inside an open window (lib/nsfw-lock.ts). Outside it,
+  // « hide », never « veil »: the window closing is the lock doing its job.
+  const unlocked = async () => {
+    const { showAllowed } = await import("./nsfw-lock")
+    return (await showAllowed(userId, searchParams)) ? "show" : "hide"
+  }
+
   const override = await activeNsfwOverride(userId, searchParams)
-  if (override === "show") return "show"
+  if (override === "show") return unlocked()
   if (override === "hide") return "hide"
 
   const raw = searchParams.get("nsfw")
@@ -65,8 +79,24 @@ export async function resolveNsfwView(userId: string, searchParams: URLSearchPar
   // `?nsfw=1` and no parameter end up in the same place: the stored setting.
   // searchParams doubles as the request scope: one settings read per request,
   // shared with the lens resolution (lib/settings.ts).
-  return (await getSetting(userId, "nsfwEnabled", searchParams)) === true ? "show" : "hide"
+  return (await getSetting(userId, "nsfwEnabled", searchParams)) === true ? unlocked() : "hide"
 }
+
+/**
+ * The view for a single element asked with `reveal=1` (a click or a hold on its
+ * veil): « show » from the veiled view; with a code, only inside an open
+ * window (lib/nsfw-lock.ts), otherwise "locked", which the route answers with
+ * 403 `{ pinRequired: true }` so the client can ask for the code. Without
+ * `reveal=1`, the view unchanged.
+ */
+export async function revealedView(userId: string, searchParams: URLSearchParams, view: NsfwView): Promise<NsfwView | "locked"> {
+  if (view !== "veil" || searchParams.get("reveal") !== "1") return view
+  const { revealAllowed } = await import("./nsfw-lock")
+  return (await revealAllowed(userId, searchParams)) ? "show" : "locked"
+}
+
+/** The answer to a reveal the lock refused (see `revealedView`). */
+export const PIN_REQUIRED = { error: "Code requis pour afficher ce contenu.", pinRequired: true } as const
 
 /**
  * Whether this request's SQL should include sensitive plumes at all (shown or

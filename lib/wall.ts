@@ -103,8 +103,11 @@ export async function buildPlaylist(userId: string, program: WallProgram | null)
 
   // Note what is NOT here: the app's nsfwEnabled setting. A wall follows its own
   // programme, never the switch on someone's laptop.
+  // The lock still applies (lib/nsfw-lock.ts): with a code or a timeout, a
+  // programme showing NSFW shows it only to a screen holding an open window.
   const { isAdult } = await import("./accounts")
-  const showNsfw = program?.nsfwMode === "show" && (await isAdult(userId))
+  const { showAllowed } = await import("./nsfw-lock")
+  const showNsfw = program?.nsfwMode === "show" && (await isAdult(userId)) && (await showAllowed(userId))
 
   const key = [program?.id ?? "-", program ? new Date(program.updatedAt).getTime() : "-", legacyCollection ?? "-", showNsfw].join("|")
   const now = Date.now()

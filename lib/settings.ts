@@ -20,6 +20,11 @@ export interface AppSettings {
    * site (lib/nsfw-sites.ts). A suggestion only: nothing is marked without a click.
    */
   nsfwSuggest: boolean
+  /**
+   * Minutes without activity after which « Visible » closes by itself (the
+   * server answers « hide », lib/nsfw-lock.ts). 0: never.
+   */
+  nsfwTimeout: number
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -28,6 +33,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   activeLensId: null,
   wallCollectionId: null,
   nsfwSuggest: true,
+  nsfwTimeout: 0,
 }
 
 const KEYS = Object.keys(DEFAULT_SETTINGS) as (keyof AppSettings)[]
