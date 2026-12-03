@@ -43,6 +43,8 @@ interface Preview {
   collections: { name: string; count: number; exists: boolean }[]
   tags: { total: number; new: number }
   sensitive: number
+  /** Links on known adult sites (the server's lib/nsfw-sites.ts): « Marquer comme sensible ? ». */
+  adultSites?: { domain: string; count: number }[]
   singleCollection: string
 }
 
@@ -98,11 +100,12 @@ async function pickFile(): Promise<Picked | null> {
 }
 
 /** POST the file as multipart `file` + `mode`, as the website does. Throws ApiError like api(). */
-async function sendFile<T>(path: string, picked: Picked, mode: Mode): Promise<T> {
+async function sendFile<T>(path: string, picked: Picked, mode: Mode, markAdult = false): Promise<T> {
   if (picked.web) {
     const form = new FormData()
     form.append("file", picked.web, picked.name)
     form.append("mode", mode)
+    if (markAdult) form.append("markAdult", "1")
     return api<T>(path, { method: "POST", body: form })
   }
   const { url, headers } = rawEndpoint(path)
@@ -111,7 +114,7 @@ async function sendFile<T>(path: string, picked: Picked, mode: Mode): Promise<T>
     uploadType: UploadType.MULTIPART,
     fieldName: "file",
     mimeType: "text/html",
-    parameters: { mode },
+    parameters: markAdult ? { mode, markAdult: "1" } : { mode },
     headers: { ...headers, Accept: "application/json" },
   })
   let data: unknown = null
@@ -127,9 +130,11 @@ async function sendFile<T>(path: string, picked: Picked, mode: Mode): Promise<T>
 }
 
 export default function ImportExportScreen() {
-  const { palette } = usePrefs()
+  const { palette, ensureUnlocked } = usePrefs()
   const [summary, setSummary] = useState<ExportSummary | null>(null)
   const [sensitive, setSensitive] = useState(false)
+  /** The suggestion for links on adult sites, accepted unless turned off. */
+  const [markAdult, setMarkAdult] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [exportNote, setExportNote] = useState<string | null>(null)
 
@@ -173,6 +178,8 @@ export default function ImportExportScreen() {
     setExporting(true)
     setExportNote(null)
     try {
+      // With a code, the sensitive plumes go out only inside a window (the server's lib/nsfw-lock.ts).
+      if (sensitive && !(await ensureUnlocked("Exporter le contenu sensible"))) throw new Error("Code requis pour exporter le contenu sensible.")
       const { url, headers } = rawEndpoint(`/api/account/export/bookmarks?sensitive=${sensitive ? 1 : 0}`)
       const res = await fetch(url, { headers })
       if (!res.ok) throw new Error(`Erreur ${res.status}`)
@@ -234,7 +241,7 @@ export default function ImportExportScreen() {
     setBusy("import")
     setError(null)
     try {
-      const r = await sendFile<Report>("/api/account/import", picked, mode)
+      const r = await sendFile<Report>("/api/account/import", picked, mode, markAdult && !!preview?.adultSites?.length)
       setReport(r)
       setPreview(null)
       setPicked(null)
@@ -352,6 +359,16 @@ export default function ImportExportScreen() {
             : null}
           {preview.tags.total > 0 ? <Muted style={{ fontSize: 13, marginTop: 3 }} a={0.75}>{`${plural(preview.tags.total, "tag")}${preview.tags.new ? `, dont ${plural(preview.tags.new, "nouveau", "nouveaux")}` : ""}`}</Muted> : null}
           {preview.sensitive > 0 ? <Muted style={{ fontSize: 13, marginTop: 3 }} a={0.75}>{`${plural(preview.sensitive, "plume marquée", "plumes marquées")} sensible`}</Muted> : null}
+          {preview.adultSites?.length ? (
+            <List style={{ marginTop: 10 }}>
+              <Row
+                first
+                label="Marquer comme sensibles ?"
+                sub={`${plural(preview.adultSites.reduce((n, s) => n + s.count, 0), "lien")} sur des sites pour adultes (${preview.adultSites.slice(0, 3).map((s) => s.domain).join(", ")}${preview.adultSites.length > 3 ? "…" : ""})`}
+                right={<Toggle value={markAdult} color={palette.coral} onChange={setMarkAdult} />}
+              />
+            </List>
+          ) : null}
           {preview.collections.length > 0 ? (
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
               {preview.collections.slice(0, 24).map((c) => (
@@ -403,7 +420,7 @@ export default function ImportExportScreen() {
               report.duplicatesInAccount ? `${plural(report.duplicatesInAccount, "doublon")} ignoré${report.duplicatesInAccount > 1 ? "s" : ""}` : null,
               report.refused ? plural(report.refused, "lien refusé", "liens refusés") : null,
               report.overLimit ? `${n(report.overLimit)} au-delà de la formule gratuite` : null,
-              report.markedSensitive ? `${plural(report.markedSensitive, "plume sensible")} marquée${report.markedSensitive > 1 ? "s" : ""} « nsfw »` : null,
+              report.markedSensitive ? `${plural(report.markedSensitive, "plume marquée", "plumes marquées")} sensible${report.markedSensitive > 1 ? "s" : ""}` : null,
             ]
               .filter(Boolean)
               .join(" · ")}

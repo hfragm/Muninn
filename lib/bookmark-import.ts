@@ -2,9 +2,11 @@ import { randomUUID } from "node:crypto"
 import type { EntityManager } from "typeorm"
 import { getDB } from "./db"
 import { parseBookmarkFile, type ParsedLink } from "./netscape"
+import { suggestedSite } from "./nsfw-sites"
 import { plumeQuota, plumeRefusal, type Refusal } from "./plan"
 import { BlockedUrlError, checkPublicUrlSyntax } from "./safe-fetch"
 import type { SessionUser } from "./session"
+import { getSetting } from "./settings"
 import { nextColor } from "./utils"
 
 /**
@@ -32,8 +34,14 @@ import { nextColor } from "./utils"
  *   no room at all the import is refused like any other new plume (402).
  * - Sensitive marks are never weakened: existing tags and collections keep
  *   theirs, new ones take the file's (a Muninn export marks them), and a
- *   plume the file marks sensitive that would arrive without any sensitive
- *   tag or collection gets the « nsfw » tag, marked.
+ *   plume the file marks sensitive (a sensitive tag, folder, or the link
+ *   itself) that would arrive without any sensitive tag or collection is
+ *   marked sensitive on its own (bookmarks.nsfw).
+ * - Links on known adult sites (lib/nsfw-sites.ts, decided here, nothing
+ *   asked over the network) are counted in the preview: « Marquer comme
+ *   sensible ? ». Accepted (`markAdult`), they are marked like the above.
+ *   Links on the account's own sensitive sites need nothing: the gate covers
+ *   them already.
  *
  * Pages are not read here: each new plume is queued for lib/import-queue.ts,
  * which fills image, description and icon in the background, a few at a time.
@@ -67,8 +75,10 @@ interface Candidate {
   collections: { name: string; nsfw: boolean }[]
   notes: string | null
   description: string | null
-  /** The file marks it sensitive (a sensitive tag or folder of a Muninn export). */
+  /** The file marks it sensitive (a sensitive tag, folder or link of a Muninn export). */
   sensitive: boolean
+  /** The known adult site its link is on, for the suggestion; null otherwise. */
+  adultSite: string | null
 }
 
 export interface Refused {
@@ -91,6 +101,8 @@ export interface ImportAnalysis {
   collections: { name: string; count: number; exists: boolean; nsfw: boolean }[]
   tags: { name: string; count: number; exists: boolean }[]
   sensitive: number
+  /** Links on known adult sites, by site (the suggestion). */
+  adultSites: { domain: string; count: number }[]
 }
 
 export class ImportFileError extends Error {
@@ -152,6 +164,12 @@ export async function analyseImport(
       "Ce fichier ne ressemble pas à un export de favoris (format « Netscape », le fichier .html que proposent Chrome, Firefox, Safari, Edge, Pinboard ou Raindrop)."
     )
   }
+  // The « Marquer comme sensible ? » suggestion, unless the account turned it
+  // off; a link already on one of its own sensitive sites needs none.
+  const [suggest, ownSites]: [boolean, string[]] = await Promise.all([
+    getSetting(userId, "nsfwSuggest"),
+    m.query(`SELECT domain FROM nsfw_sites WHERE "userId" = $1`, [userId]).then((rows: { domain: string }[]) => rows.map((r) => r.domain)),
+  ])
 
   const single = singleCollectionName(now)
   const refused: Refused[] = []
@@ -175,7 +193,7 @@ export async function analyseImport(
     const url = link.href
     const collections = collectionsOf(link, mode, single)
     const nsfwTags = new Set(link.nsfwTags.map(lower))
-    const sensitive = collections.some((c) => c.nsfw) || link.tags.some((t) => nsfwTags.has(lower(t)))
+    const sensitive = link.nsfw || collections.some((c) => c.nsfw) || link.tags.some((t) => nsfwTags.has(lower(t)))
     const existing = byUrl.get(url)
     if (existing) {
       // The same link twice in the file: one plume, filed in both places.
@@ -202,6 +220,7 @@ export async function analyseImport(
       notes: link.description && link.descriptionIs !== "description" ? link.description : null,
       description: link.description && link.descriptionIs === "description" ? link.description : null,
       sensitive,
+      adultSite: suggest ? suggestedSite(url, ownSites) : null,
     })
   }
 
@@ -251,6 +270,10 @@ export async function analyseImport(
       exists: tagNames.has(lower(s.key)),
     })),
     sensitive: candidates.filter((c) => c.sensitive).length,
+    adultSites: summarise(candidates.filter((c) => c.adultSite && !c.sensitive).map((c) => ({ key: c.adultSite!, nsfw: true }))).map((s) => ({
+      domain: s.key,
+      count: s.count,
+    })),
   }
 }
 
@@ -286,6 +309,8 @@ export interface ImportPreview {
   collections: { name: string; count: number; exists: boolean; nsfw: boolean }[]
   tags: { total: number; new: number }
   sensitive: number
+  /** Links on known adult sites, by site: « Marquer comme sensible ? » (`markAdult`). */
+  adultSites: { domain: string; count: number }[]
   mode: FolderMode
   singleCollection: string
   encoding: string
@@ -308,6 +333,7 @@ function previewOf(a: ImportAnalysis, remaining: number | null, limit: number, m
     collections: a.collections.slice(0, 200),
     tags: { total: a.tags.length, new: a.tags.filter((t) => !t.exists).length },
     sensitive: a.sensitive,
+    adultSites: a.adultSites,
     mode,
     singleCollection: singleCollectionName(now),
     encoding: a.encoding,
@@ -328,13 +354,10 @@ export interface ImportReport extends ImportPreview {
   created: number
   collectionsCreated: number
   tagsCreated: number
-  /** Sensitive plumes that got the « nsfw » tag to stay hidden. */
+  /** Plumes marked sensitive on their own, to stay hidden (the file's marks, the suggestion accepted). */
   markedSensitive: number
   fileName: string | null
 }
-
-/** The tag a sensitive plume gets when nothing else it carries is marked. */
-const SENSITIVE_TAG = "nsfw"
 
 /**
  * Import the file. One transaction: everything or nothing. Imports of one
@@ -345,7 +368,8 @@ export async function runImport(
   user: SessionUser,
   bytes: Uint8Array,
   mode: FolderMode,
-  fileName: string | null
+  fileName: string | null,
+  markAdult = false
 ): Promise<{ report: ImportReport } | { refusal: Refusal }> {
   const db = await getDB()
   const now = new Date()
@@ -412,18 +436,17 @@ export async function runImport(
       for (const t of c.tags) await ensureTag(t, nsfwTagKeys.has(lower(t)))
     }
 
-    // Never weaker than the file: a plume it marks sensitive, filed only
-    // under tags and collections this account does not mark, gets « nsfw ».
+    // Never weaker than the file: a plume it marks sensitive (or on an adult
+    // site, the suggestion accepted), filed only under tags and collections
+    // this account does not mark, is marked sensitive on its own.
     let markedSensitive = 0
-    const extraTags = new Map<Candidate, string>()
+    const marked = new Set<Candidate>()
     for (const c of take) {
-      if (!c.sensitive) continue
+      if (!c.sensitive && !(markAdult && c.adultSite)) continue
       const covered =
         c.tags.some((t) => tagByName.get(lower(t))?.nsfw) || c.collections.some((x) => collectionByName.get(lower(x.name))?.nsfw)
       if (covered) continue
-      let tag = tagByName.get(SENSITIVE_TAG)
-      if (!tag || !tag.nsfw) tag = tag ? await ensureTag(`${SENSITIVE_TAG} (import)`, true) : await ensureTag(SENSITIVE_TAG, true)
-      extraTags.set(c, tag.id)
+      marked.add(c)
       markedSensitive++
     }
 
@@ -434,9 +457,9 @@ export async function runImport(
       const part = take.slice(i, i + BATCH)
       const partIds = ids.slice(i, i + BATCH)
       await m.query(
-        `INSERT INTO bookmarks (id, "userId", url, title, notes, description, type, "createdAt", "updatedAt")
-         SELECT u.id, $2::uuid, u.url, u.title, u.notes, u.description, 'link', COALESCE(u.created, now()), now()
-           FROM unnest($1::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::timestamp[]) AS u(id, url, title, notes, description, created)`,
+        `INSERT INTO bookmarks (id, "userId", url, title, notes, description, type, "createdAt", "updatedAt", nsfw)
+         SELECT u.id, $2::uuid, u.url, u.title, u.notes, u.description, 'link', COALESCE(u.created, now()), now(), u.nsfw
+           FROM unnest($1::uuid[], $3::text[], $4::text[], $5::text[], $6::text[], $7::timestamp[], $8::boolean[]) AS u(id, url, title, notes, description, created, nsfw)`,
         [
           partIds,
           user.id,
@@ -445,6 +468,7 @@ export async function runImport(
           part.map((c) => c.notes),
           part.map((c) => c.description),
           part.map((c) => c.createdAt ?? null),
+          part.map((c) => marked.has(c)),
         ]
       )
     }
@@ -452,8 +476,6 @@ export async function runImport(
     const collectionLinks: [string, string][] = []
     take.forEach((c, i) => {
       const tagIds = new Set(c.tags.map((t) => tagByName.get(lower(t))!.id))
-      const extra = extraTags.get(c)
-      if (extra) tagIds.add(extra)
       for (const t of tagIds) tagLinks.push([ids[i], t])
       for (const id of new Set(c.collections.map((x) => collectionByName.get(lower(x.name))!.id))) collectionLinks.push([ids[i], id])
     })

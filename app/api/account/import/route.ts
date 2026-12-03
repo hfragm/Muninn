@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   const upload = await readImportUpload(request)
   if (upload instanceof NextResponse) return upload
   try {
-    const result = await runImport(user, upload.bytes, upload.mode, upload.fileName)
+    const result = await runImport(user, upload.bytes, upload.mode, upload.fileName, upload.markAdult)
     if ("refusal" in result) return NextResponse.json(result.refusal.body, { status: result.refusal.status })
     return NextResponse.json(result.report, { status: 201 })
   } catch (e) {

@@ -8,7 +8,7 @@ import { MAX_IMPORT_BYTES, parseFolderMode, type FolderMode } from "./bookmark-i
  */
 export async function readImportUpload(
   request: Request
-): Promise<{ bytes: Uint8Array; fileName: string | null; mode: FolderMode } | NextResponse> {
+): Promise<{ bytes: Uint8Array; fileName: string | null; mode: FolderMode; markAdult: boolean } | NextResponse> {
   const tooBig = () =>
     NextResponse.json({ error: `Fichier trop gros : la limite est de ${MAX_IMPORT_BYTES / 1e6} Mo.` }, { status: 413 })
   // Refused before reading: past 10 MB the proxy would hand us a truncated body.
@@ -25,5 +25,7 @@ export async function readImportUpload(
   if (file.size > MAX_IMPORT_BYTES) return tooBig()
   const bytes = new Uint8Array(await file.arrayBuffer())
   const fileName = file.name ? file.name.replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 255) : null
-  return { bytes, fileName, mode: parseFolderMode(form.get("mode")) }
+  // `markAdult`: the « Marquer comme sensible ? » suggestion accepted for the
+  // links on known adult sites (lib/nsfw-sites.ts).
+  return { bytes, fileName, mode: parseFolderMode(form.get("mode")), markAdult: form.get("markAdult") === "1" }
 }

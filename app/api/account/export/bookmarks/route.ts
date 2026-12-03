@@ -3,7 +3,8 @@ import { getDB } from "@/lib/db"
 import { BookmarkEntity } from "@/lib/entities/bookmark.entity"
 import { CollectionEntity } from "@/lib/entities/collection.entity"
 import { writeBookmarkFile, type WritableLink } from "@/lib/netscape"
-import { excludeNsfw, hiddenBookmarkIds, resolveNsfwView } from "@/lib/nsfw"
+import { excludeNsfw, hiddenBookmarkIds, PIN_REQUIRED, resolveNsfwView } from "@/lib/nsfw"
+import { showAllowed } from "@/lib/nsfw-lock"
 import { currentUser, unauthorized } from "@/lib/session"
 import { NextResponse } from "next/server"
 
@@ -21,7 +22,8 @@ import { NextResponse } from "next/server"
  *
  * Plumes without a web address (notes, photos and videos sent from the
  * phone) have nothing a browser could open: they are left out and counted.
- * The JSON export (/api/account/export) holds everything.
+ * The JSON export (/api/account/export) holds the rest, under the same
+ * NSFW view.
  *
  * `?summary=1` answers the counts instead of the file, for the screen that
  * offers the download.
@@ -33,6 +35,9 @@ export async function GET(request: Request) {
   const adult = await isAdult(user.id)
   const asked = searchParams.get("sensitive")
   const followsView = (await resolveNsfwView(user.id, new URLSearchParams())) === "show"
+  // Asked for on purpose, it is still shown only to someone who may see it:
+  // with a code (lib/nsfw-lock.ts), inside an open window.
+  if (asked === "1" && adult && !(await showAllowed(user.id))) return NextResponse.json(PIN_REQUIRED, { status: 403 })
   const includeSensitive = adult && (asked === "1" ? true : asked === "0" ? false : followsView)
 
   const db = await getDB()
@@ -65,6 +70,9 @@ export async function GET(request: Request) {
   if (!includeSensitive) excludeNsfw(qb, "b")
   const bookmarks = await qb.getMany()
   const links = bookmarks.filter((b) => isWeb(b.url))
+  // Sensitive for any reason (its mark, a tag, a collection, its site): said
+  // on the link itself, so the file brings it back sensitive.
+  const sensitive = includeSensitive ? await hiddenBookmarkIds(user.id) : new Set<string>()
 
   const collections = await db.getRepository(CollectionEntity).find({ where: { userId: user.id }, order: { position: "ASC", name: "ASC" } })
   const rank = new Map(collections.map((c, i) => [c.id, i]))
@@ -80,6 +88,7 @@ export async function GET(request: Request) {
       .map((c) => ({ name: c.name, nsfw: c.nsfw })),
     notes: b.notes ?? null,
     description: b.description ?? null,
+    nsfw: sensitive.has(b.id),
   }))
   const html = writeBookmarkFile(
     writable,

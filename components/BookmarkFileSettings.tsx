@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { PaperTitle, SECTION_TITLE as T } from "@/components/PaperTitle"
 import { Segmented } from "@/components/Segmented"
 import { useToast } from "@/components/Toaster"
+import { useNsfw } from "@/lib/nsfw-context"
 
 /**
  * Réglages → Importer / exporter: the plumes as a bookmark file (the HTML
@@ -39,6 +40,8 @@ interface Preview {
   collections: { name: string; count: number; exists: boolean; nsfw: boolean }[]
   tags: { total: number; new: number }
   sensitive: number
+  /** Links on known adult sites (lib/nsfw-sites.ts): « Marquer comme sensible ? ». */
+  adultSites?: { domain: string; count: number }[]
   singleCollection: string
 }
 
@@ -84,6 +87,7 @@ export function BookmarkFileSettings() {
 function ExportPart() {
   const [summary, setSummary] = useState<ExportSummary | null>(null)
   const [sensitive, setSensitive] = useState(false)
+  const { ensureUnlocked } = useNsfw()
 
   useEffect(() => {
     fetch("/api/account/export/bookmarks?summary=1")
@@ -128,6 +132,14 @@ function ExportPart() {
       <a
         href={`/api/account/export/bookmarks?sensitive=${sensitive ? 1 : 0}`}
         download
+        onClick={async (e) => {
+          // With a code (lib/nsfw-lock.ts), the sensitive plumes go out only
+          // inside a window: the code first, then the download.
+          if (!sensitive) return
+          e.preventDefault()
+          const href = e.currentTarget.href
+          if (await ensureUnlocked("Exporter le contenu sensible")) window.location.assign(href)
+        }}
         className="raised-sm inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-bold text-muninn-teal"
       >
         <Download className="h-4 w-4" /> Exporter mes favoris (.html)
@@ -147,11 +159,14 @@ function ImportPart({ onImported }: { onImported: () => void }) {
   const [report, setReport] = useState<Report | null>(null)
   const [imports, setImports] = useState<Progress[]>([])
   const [showRefused, setShowRefused] = useState(false)
+  /** The suggestion for the links on adult sites, accepted unless unticked. */
+  const [markAdult, setMarkAdult] = useState(true)
 
-  const send = useCallback(async (path: string, f: File, m: Mode) => {
+  const send = useCallback(async (path: string, f: File, m: Mode, adult = false) => {
     const body = new FormData()
     body.append("file", f)
     body.append("mode", m)
+    if (adult) body.append("markAdult", "1")
     const res = await fetch(path, { method: "POST", body })
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.error ?? `Erreur ${res.status}`)
@@ -213,7 +228,7 @@ function ImportPart({ onImported }: { onImported: () => void }) {
     setBusy("import")
     setError(null)
     try {
-      const r: Report = await send("/api/account/import", file, mode)
+      const r: Report = await send("/api/account/import", file, mode, markAdult && !!preview.adultSites?.length)
       setReport(r)
       setPreview(null)
       setFile(null)
@@ -328,6 +343,16 @@ function ImportPart({ onImported }: { onImported: () => void }) {
             )}
             {preview.sensitive > 0 && <li>· {plural(preview.sensitive, "plume marquée", "plumes marquées")} sensible : masquée{preview.sensitive > 1 ? "s" : ""} comme les autres</li>}
           </ul>
+          {preview.adultSites?.length ? (
+            <label className="mt-3 flex items-start gap-2 rounded-2xl bg-muninn-coral/10 px-3 py-2 text-sm text-muninn-ink">
+              <input type="checkbox" checked={markAdult} onChange={(e) => setMarkAdult(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-muninn-coral)]" />
+              <span>
+                {plural(preview.adultSites.reduce((n, s) => n + s.count, 0), "lien")} sur des sites pour adultes (
+                {preview.adultSites.slice(0, 3).map((s) => s.domain).join(", ")}
+                {preview.adultSites.length > 3 ? "…" : ""}). Les marquer comme sensibles ?
+              </span>
+            </label>
+          ) : null}
           {showRefused && (
             <ul className="mt-2 max-h-48 overflow-y-auto rounded-2xl bg-muninn-ink/5 p-2 text-xs text-muninn-sub">
               {preview.refusedSamples.map((r, i) => (
@@ -389,7 +414,7 @@ function ImportPart({ onImported }: { onImported: () => void }) {
               report.duplicatesInAccount ? `${plural(report.duplicatesInAccount, "doublon")} ignoré${report.duplicatesInAccount > 1 ? "s" : ""}` : null,
               report.refused ? `${plural(report.refused, "lien refusé", "liens refusés")}` : null,
               report.overLimit ? `${report.overLimit.toLocaleString("fr-FR")} au-delà de la formule gratuite` : null,
-              report.markedSensitive ? `${plural(report.markedSensitive, "plume sensible")} marquée${report.markedSensitive > 1 ? "s" : ""} « nsfw »` : null,
+              report.markedSensitive ? `${plural(report.markedSensitive, "plume marquée", "plumes marquées")} sensible${report.markedSensitive > 1 ? "s" : ""}` : null,
             ]
               .filter(Boolean)
               .join(" · ")}

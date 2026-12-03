@@ -16,7 +16,8 @@ import { decodeEntities } from "./fetch-meta"
  * Muninn adds a few attributes of its own, which other programs ignore, so
  * that a file it wrote comes back exactly: MUNINN_COLLECTIONS (every
  * collection of the plume, as JSON, when there is more than the folder it is
- * in), MUNINN_NSFW_TAGS, MUNINN_NSFW on a folder, MUNINN_DD (whether the <DD>
+ * in), MUNINN_NSFW_TAGS, MUNINN_NSFW on a folder or on a link (the plume is
+ * sensitive whatever its tags: its own mark, or its site), MUNINN_DD (whether the <DD>
  * holds the plume's notes or the page's description).
  */
 
@@ -38,6 +39,8 @@ export interface ParsedLink {
   nsfwTags: string[]
   /** Whether a folder it sits in is marked sensitive (Muninn files only). */
   nsfwFolder: boolean
+  /** The link itself is marked sensitive (MUNINN_NSFW on the <A>, Muninn files only). */
+  nsfw: boolean
 }
 
 export interface ParsedFile {
@@ -268,6 +271,7 @@ export function parseBookmarkFile(bytes: Uint8Array, limit = Infinity): ParsedFi
         collections: parseCollections(a.MUNINN_COLLECTIONS),
         nsfwTags: splitList(a.MUNINN_NSFW_TAGS),
         nsfwFolder: stack.some((f) => f.nsfw),
+        nsfw: a.MUNINN_NSFW === "1",
       }
       links.push(link)
       last = link
@@ -316,6 +320,8 @@ export interface WritableLink {
   collections: { name: string; nsfw: boolean }[]
   notes: string | null
   description: string | null
+  /** Sensitive whatever its tags (its own mark, or its site): MUNINN_NSFW on the link. */
+  nsfw?: boolean
 }
 
 const seconds = (d: Date | null | undefined) => String(Math.floor((d?.getTime() ?? Date.now()) / 1000))
@@ -330,6 +336,7 @@ function writeLink(l: WritableLink, indent: string): string {
   if (tags.length) attrs.push(`TAGS="${escapeAttr(tags.join(","))}"`)
   const sensitiveTags = l.tags.filter((t) => t.nsfw).map((t) => tagName(t.name)).filter(Boolean)
   if (sensitiveTags.length) attrs.push(`MUNINN_NSFW_TAGS="${escapeAttr(sensitiveTags.join(","))}"`)
+  if (l.nsfw) attrs.push('MUNINN_NSFW="1"')
   if (l.collections.length > 1) attrs.push(`MUNINN_COLLECTIONS="${escapeAttr(JSON.stringify(l.collections))}"`)
   const dd = l.notes?.trim() ? l.notes : l.description?.trim() ? l.description : null
   if (dd) attrs.push(`MUNINN_DD="${l.notes?.trim() ? "notes" : "description"}"`)
