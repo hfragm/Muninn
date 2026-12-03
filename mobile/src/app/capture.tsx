@@ -13,6 +13,7 @@ import { alpha } from "@/lib/theme"
 import type { Collection } from "@/lib/types"
 import { ItemIcon } from "@/components/ItemIcon"
 import { LimitNotice } from "@/components/LimitNotice"
+import { SensitiveRow } from "@/components/SensitiveRow"
 import { limitOf } from "@/lib/plan"
 
 type Status = "waiting" | "sending" | "done" | "failed"
@@ -33,6 +34,8 @@ export default function Capture() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [phase, setPhase] = useState<"setup" | "camera" | "importing" | "done">("setup")
   const [problem, setProblem] = useState<string | null>(null)
+  /** « Sensible »: every shot of the session marked sensitive on its own. */
+  const [sensitive, setSensitive] = useState(false)
   /** The free plan is full: the rest of the session is not sent (they stay in the gallery). */
   const [limit, setLimit] = useState<string | null>(null)
   const sent = useRef(new Set<string>())
@@ -65,7 +68,7 @@ export default function Capture() {
         if (sent.current.has(s.id)) continue
         setStatus((m) => ({ ...m, [s.id]: "sending" }))
         try {
-          await importShot(s, dest ? [dest] : [], photoPlace)
+          await importShot(s, dest ? [dest] : [], photoPlace, sensitive)
           sent.current.add(s.id)
           setStatus((m) => ({ ...m, [s.id]: "done" }))
         } catch (e) {
@@ -82,7 +85,7 @@ export default function Capture() {
       }
       setPhase("done")
     },
-    [dest, photoPlace]
+    [dest, photoPlace, sensitive]
   )
 
   const shoot = async () => {
@@ -144,6 +147,8 @@ export default function Capture() {
             </View>
           ) : null}
         </View>
+
+        <SensitiveRow value={sensitive} onChange={setSensitive} />
 
         <Button
           label={shots.length ? "Reprendre des photos" : "Ouvrir l'appareil photo"}

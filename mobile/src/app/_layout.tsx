@@ -23,6 +23,7 @@ import { ConsentGate } from "@/components/ConsentGate"
 import { TermsGate } from "@/components/TermsGate"
 import { PasswordGate } from "@/components/PasswordGate"
 import { DialogHost } from "@/components/Dialog"
+import { PinHost } from "@/components/PinSheet"
 import { Button, Muted, Title } from "@/components/ui"
 import { isAway } from "@/lib/away"
 import { verifyOwner } from "@/lib/biometric"
@@ -48,6 +49,7 @@ export default function RootLayout() {
         <PrefsProvider>
           <Gate fontsLoaded={fontsLoaded} />
           <DialogHost />
+          <PinHost />
         </PrefsProvider>
       </SessionProvider>
     </SafeAreaProvider>

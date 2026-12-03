@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react"
-import { api } from "./session"
+import { usePrefs } from "./prefs"
+import { api, ApiError } from "./session"
 import type { Bookmark } from "./types"
 
 /**
@@ -14,6 +15,7 @@ import type { Bookmark } from "./types"
 export function useReveal(id: string) {
   const [plume, setPlume] = useState<Bookmark | null>(null)
   const wanted = useRef<string | null>(null)
+  const { ensureUnlocked } = usePrefs()
   const reveal = useCallback(
     (on: boolean) => {
       wanted.current = on ? id : null
@@ -21,22 +23,32 @@ export function useReveal(id: string) {
         setPlume(null)
         return
       }
-      void fetchRevealed(id).then((b) => {
+      void fetchRevealed(id).then(async (b) => {
+        // With a code and no window: the code (or the finger), then the hold starts again.
+        if (b === LOCKED) {
+          wanted.current = null
+          await ensureUnlocked()
+          return
+        }
         // Let go (or recycled) before the answer came: dropped, not shown.
         if (b && wanted.current === id) setPlume(b)
       })
     },
-    [id]
+    [id, ensureUnlocked]
   )
   return { plume: plume?.id === id ? plume : null, reveal }
 }
 
-/** One plume in clear from the veiled view; null when it can't be had. */
-export async function fetchRevealed(id: string): Promise<Bookmark | null> {
+/** What fetchRevealed answers when the server wants the code first (its lib/nsfw-lock.ts). */
+export const LOCKED = Symbol("locked")
+
+/** One plume in clear from the veiled view; null when it can't be had, LOCKED when the code is needed. */
+export async function fetchRevealed(id: string): Promise<Bookmark | null | typeof LOCKED> {
   try {
     const b = await api<Bookmark>(`/api/bookmarks/${id}?nsfw=veil&reveal=1`)
     return b && !b.veiled ? b : null
-  } catch {
+  } catch (e) {
+    if (e instanceof ApiError && e.status === 403 && (e.body as { pinRequired?: boolean } | null)?.pinRequired) return LOCKED
     return null
   }
 }

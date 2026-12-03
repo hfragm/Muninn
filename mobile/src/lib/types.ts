@@ -34,8 +34,13 @@ export interface Bookmark {
   owner?: PublicUser | null
   /** Kept out of « Reçues »: the friend it came from. */
   keptFrom?: PublicUser | null
-  /** Sensitive, told by the server when the tags that make it so aren't sent (someone else's plume). */
+  /**
+   * Marked sensitive on its own (« Sensible ») for my plumes; for someone
+   * else's, sensitive, told by the server when the tags that make it so aren't sent.
+   */
   nsfw?: boolean
+  /** Sensitive for any reason (mark, tag, collection, site), flagged by the server in « Visible ». */
+  sensitive?: boolean
   /**
    * Redacted by the server (« Voilé »): a placeholder titled « Contenu voilé »,
    * its image the blurred /api/veil stand-in. The real plume is fetched on reveal.
@@ -99,6 +104,16 @@ export interface Settings {
   nsfwTags: string[]
   nsfwCollections: string[]
   nsfwLockedBy: { lens: string; mode: "show" | "hide" } | null
+  /** The account's sensitive sites, ASCII (lib/nsfwSites.ts). Absent on older servers. */
+  nsfwSites?: string[]
+  /** Offer « Marquer comme sensible ? » on known adult sites. */
+  nsfwSuggest?: boolean
+  /** Minutes of inactivity before « Visible » closes on the server; 0: never. */
+  nsfwTimeout?: number
+  /** The code and the timeout guarding « Visible », and this phone's window. Absent on older servers. */
+  nsfwLock?: NsfwLock
+  /** Sent once by the PATCH that opened a window: the token to send as X-Muninn-Nsfw. */
+  grant?: string
   /** The lens in effect now (chosen or scheduled). Absent on older servers. */
   activeLens?: { id: string; name: string; icon: string | null; theme: string | null; sort: string } | null
 }
@@ -146,3 +161,11 @@ export interface PublicUser {
 
 /** A bookmark as an entry of a list. */
 export type ListEntry = Bookmark & { done: boolean; doneAt: string | null; addedAt: string }
+
+/** The server's lock on « Visible » (lib/nsfw-lock.ts on the server). */
+export interface NsfwLock {
+  pin: boolean
+  timeout: number
+  unlocked: boolean
+  expiresAt: string | null
+}

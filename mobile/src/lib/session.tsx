@@ -37,6 +37,24 @@ export function readStoredSession(): Promise<Stored> {
 let current: Stored = EMPTY
 let onUnauthorized: () => void = () => {}
 
+/**
+ * This phone's window on sensitive content (the server's lib/nsfw-lock.ts):
+ * the token the server gave when the code was entered, sent with every
+ * request as `X-Muninn-Nsfw`. Kept in memory only: closing the app, signing
+ * out or a panic forgets it, and the code is asked again.
+ */
+let nsfwGrant: string | null = null
+
+export function setNsfwGrant(token: string | null) {
+  nsfwGrant = token
+}
+
+export function hasNsfwGrant(): boolean {
+  return !!nsfwGrant
+}
+
+const grantHeader = (): Record<string, string> => (nsfwGrant ? { "X-Muninn-Nsfw": nsfwGrant } : {})
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -117,7 +135,7 @@ export function resolveUrl(path: string | null | undefined): string | undefined 
 export function rawEndpoint(path: string): { url: string; headers: Record<string, string> } {
   return {
     url: `${current.server}${path}`,
-    headers: current.token ? { Authorization: `Bearer ${current.token}` } : {},
+    headers: current.token ? { Authorization: `Bearer ${current.token}`, ...grantHeader() } : {},
   }
 }
 
@@ -130,7 +148,7 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     headers: {
       Accept: "application/json",
       ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(current.token ? { Authorization: `Bearer ${current.token}` } : {}),
+      ...(current.token ? { Authorization: `Bearer ${current.token}`, ...grantHeader() } : {}),
       ...headers,
     },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
@@ -199,6 +217,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     // Keep the server and email: signing back in should be one field.
+    nsfwGrant = null
     const next = { ...current, token: null }
     current = next
     setState(next)

@@ -21,6 +21,7 @@ import { limitOf, type Plan } from "@/lib/plan"
 import { LimitNotice } from "@/components/LimitNotice"
 import { typeLabel } from "@/lib/labels"
 import { ItemIcon } from "@/components/ItemIcon"
+import { SensitiveRow } from "@/components/SensitiveRow"
 
 const TYPES = ["link", "article", "image", "note"] as const
 
@@ -157,6 +158,8 @@ export default function Add() {
   const [tagIds, setTagIds] = useState<string[]>([])
   // Adding from inside a folder (the home grid filtered on it) files there by default.
   const [collectionIds, setCollectionIds] = useState<string[]>(() => (filters.collection ? [filters.collection] : []))
+  /** « Sensible »: marked sensitive on its own (the server's lib/nsfw.ts). */
+  const [sensitive, setSensitive] = useState(false)
   const [newTag, setNewTag] = useState("")
   /** Existing tags the server suggests for this page, title and image. */
   const [suggested, setSuggested] = useState<(Tag & { reasons: string[] })[]>([])
@@ -354,6 +357,7 @@ export default function Add() {
             type,
             tagIds,
             collectionIds,
+            nsfw: sensitive,
             analysis: stored.analysis,
           },
         })
@@ -389,6 +393,7 @@ export default function Add() {
               type: kept.video ? "video" : type === "video" ? "link" : type,
               tagIds,
               collectionIds,
+              nsfw: sensitive,
               analysis: kept.analysis,
               sourceBookmarkId: firstId,
             },
@@ -428,6 +433,7 @@ export default function Add() {
             type,
             tagIds,
             collectionIds,
+            nsfw: sensitive,
             analysis,
             // Several images from one page read as one capture in the graph.
             sourceBookmarkId: firstId,
@@ -474,6 +480,7 @@ export default function Add() {
           type,
           tagIds,
           collectionIds,
+          nsfw: sensitive,
         })
         router.back()
         return
@@ -650,6 +657,9 @@ export default function Add() {
             <ListChips lists={lists} chosen={listIds} onToggle={(id) => setListIds((l) => toggle(l, id))} />
           </>
         ) : null}
+
+        {/* « Sensible », and the suggestion for a known adult site (decided here, lib/nsfwSites.ts). */}
+        <SensitiveRow value={sensitive} onChange={setSensitive} url={url} style={{ marginTop: 16 }} />
 
         <Label style={{ marginTop: 16 }}>Collection</Label>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>

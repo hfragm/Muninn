@@ -182,6 +182,12 @@ export default function More() {
         />
         <Row label="Voiler en quittant" sub="Repasse en Voilé à la sortie" right={<Toggle value={veilOnLeave} color={palette.fuchsia} onChange={setVeilOnLeave} />} />
         <Row
+          label="Protection NSFW"
+          sub="Code, re-masquage, sites sensibles"
+          right={chevron}
+          onPress={() => router.push("/nsfw")}
+        />
+        <Row
           label="Mode panique"
           sub={!panic.enabled ? "Désactivé" : panic.trigger === "shake" ? "Secouer le téléphone" : `${panic.taps} taps sur ${TRIGGER_LABEL[panic.trigger]}`}
           right={chevron}

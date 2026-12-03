@@ -145,7 +145,7 @@ export default function ReceivedScreen() {
 }
 
 function ShareCard({ share, onChange, onRemove, onKeep }: { share: Share; onChange: (s: Share) => void; onRemove: (id: string) => void; onKeep: () => void }) {
-  const { palette } = usePrefs()
+  const { palette, ensureUnlocked } = usePrefs()
   const [clear, setClear] = useState<Share | null>(null)
   const [reporting, setReporting] = useState(false)
   const s = clear ? { ...clear, reaction: share.reaction, keptBookmarkId: share.keptBookmarkId } : share
@@ -154,6 +154,8 @@ function ShareCard({ share, onChange, onRemove, onKeep }: { share: Share; onChan
   const p = s.plume
 
   const reveal = async () => {
+    // With a code (the server's lib/nsfw-lock.ts), it is asked first: the reveal is refused without it.
+    if (!(await ensureUnlocked())) return
     try {
       const d = await api<Share>(`/api/shares/${share.id}?nsfw=veil&reveal=1`)
       if (d.veiled) throw new Error()

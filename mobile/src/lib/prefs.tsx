@@ -1,13 +1,15 @@
 import * as Haptics from "expo-haptics"
 import { router } from "expo-router"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
-import { AppState, Platform, useColorScheme } from "react-native"
+import { AppState, Platform, useColorScheme, View } from "react-native"
+import * as SecureStore from "expo-secure-store"
+import { askPinCode } from "@/components/PinSheet"
 import { verifyOwner } from "./biometric"
-import { api, useSession } from "./session"
+import { api, ApiError, hasNsfwGrant, setNsfwGrant, useSession } from "./session"
 import { getJSON, setJSON } from "./storage"
 import { DEFAULT_REMINDER, disableReviewReminder, enableReviewReminder, type ReminderPrefs } from "./reviewReminder"
 import { dark, light, type Palette } from "./theme"
-import type { Settings } from "./types"
+import type { NsfwLock, Settings } from "./types"
 
 /**
  * Everything the screens share: theme, the NSFW gate, the home filters, and the
@@ -59,6 +61,12 @@ interface LocalPrefs {
   photoPlace: boolean
   /** The look of the centre + button: plain neumorphism, cut paper, or the first paper discs. */
   fabStyle: FabStyle
+  /**
+   * The account's code kept on this phone, released by the fingerprint
+   * (expo-secure-store, behind the phone's own authentication): the server
+   * still checks the code, the finger only saves typing it.
+   */
+  pinBiometric: boolean
 }
 
 export type FabStyle = "neu" | "paper" | "discs"
@@ -75,6 +83,7 @@ const DEFAULTS: LocalPrefs = {
   veilOnLeave: false,
   photoPlace: false,
   fabStyle: "neu",
+  pinBiometric: false,
 }
 
 export interface HomeFilters {
@@ -120,7 +129,7 @@ interface PrefsContext extends LocalPrefs {
   setPhotoPlace: (v: boolean) => void
   setFabStyle: (v: FabStyle) => void
   /** True when this bookmark must be drawn blurred, with its title hidden. */
-  isVeiled: (b: { nsfw?: boolean; veiled?: boolean; tags?: { name: string; nsfw?: boolean }[]; collections?: { id: string; nsfw?: boolean }[] }) => boolean
+  isVeiled: (b: { nsfw?: boolean; sensitive?: boolean; veiled?: boolean; tags?: { name: string; nsfw?: boolean }[]; collections?: { id: string; nsfw?: boolean }[] }) => boolean
   /**
    * The name to show for a tag or collection: a sensitive one reads
    * « Tag voilé » / « Collection voilée » unless sensitive content is set to
@@ -135,7 +144,7 @@ interface PrefsContext extends LocalPrefs {
   setNsfwEnabled: (v: boolean) => Promise<boolean>
   refreshSettings: () => Promise<void>
   /** Sensitive whatever the mode: an NSFW tag or collection, or the server's flags. */
-  isSensitive: (b: { nsfw?: boolean; veiled?: boolean; tags?: { name: string; nsfw?: boolean }[]; collections?: { id: string; nsfw?: boolean }[] }) => boolean
+  isSensitive: (b: { nsfw?: boolean; sensitive?: boolean; veiled?: boolean; tags?: { name: string; nsfw?: boolean }[]; collections?: { id: string; nsfw?: boolean }[] }) => boolean
   /**
    * Query params every bookmark read must carry: nsfw=1 in Visible, nsfw=veil
    * in Voilé (the server then sends sensitive plumes redacted, nothing
@@ -155,7 +164,28 @@ interface PrefsContext extends LocalPrefs {
   /** Bumped by a panic so mounted lists drop what they're showing at once. */
   panicEpoch: number
   triggerPanic: () => void
+
+  /** The server's lock on « Visible »: the code, the timeout, this phone's window. */
+  nsfwLock: NsfwLock
+  /** Minutes of inactivity before « Visible » closes; 0: never. */
+  nsfwTimeout: number
+  /** Refused (false) when it lengthens the timeout and the code is not given. */
+  setNsfwTimeout: (minutes: number) => Promise<boolean>
+  /** True when this phone may see sensitive content in clear; asks for the code first if needed. */
+  ensureUnlocked: (title?: string) => Promise<boolean>
+  /** « Verrouiller »: closes this phone's window now. */
+  lockNow: () => Promise<void>
+  /** The account's sensitive sites (ASCII), and the adult-site suggestion. */
+  nsfwSites: string[]
+  setNsfwSites: (domains: string[]) => void
+  nsfwSuggest: boolean
+  setNsfwSuggest: (v: boolean) => void
+  setPinBiometric: (v: boolean) => Promise<boolean>
 }
+
+const NO_LOCK: NsfwLock = { pin: false, timeout: 0, unlocked: false, expiresAt: null }
+/** Where the code is kept for the fingerprint (pinBiometric). */
+const PIN_KEY = "muninn.nsfwPin"
 
 const Ctx = createContext<PrefsContext | null>(null)
 
@@ -170,6 +200,15 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
   const [nsfwNames, setNsfwNames] = useState<{ tags: string[]; collections: string[] }>({ tags: [], collections: [] })
   const [filters, setFiltersState] = useState<HomeFilters>(NO_FILTERS)
   const [panicEpoch, setPanicEpoch] = useState(0)
+  const [lock, setLockState] = useState<NsfwLock>(NO_LOCK)
+  const lockRef = useRef(lock)
+  const setLock = useCallback((l: NsfwLock) => {
+    lockRef.current = l
+    setLockState(l)
+  }, [])
+  const [nsfwTimeout, setTimeoutState] = useState(0)
+  const [nsfwSites, setNsfwSitesState] = useState<string[]>([])
+  const [nsfwSuggest, setNsfwSuggestState] = useState(true)
   const prefsRef = useRef(prefs)
   useEffect(() => {
     prefsRef.current = prefs
@@ -198,6 +237,13 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     () =>
       api<Settings>("/api/settings")
         .then((s) => {
+          const l = s.nsfwLock ?? NO_LOCK
+          // The server closed this phone's window (the timeout, Masqué elsewhere): forget the token.
+          if (!l.unlocked && hasNsfwGrant()) setNsfwGrant(null)
+          setLock(l)
+          setTimeoutState(s.nsfwTimeout ?? 0)
+          setNsfwSitesState(s.nsfwSites ?? [])
+          setNsfwSuggestState(s.nsfwSuggest !== false)
           setServerNsfw(s.nsfwEnabled)
           setNsfwLockedBy(s.nsfwLockedBy)
           setActiveLens(s.activeLens ?? null)
@@ -205,7 +251,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
         })
         // Keep the last known value. With no value at all, NSFW stays hidden.
         .catch(() => {}),
-    []
+    [setLock]
   )
 
   useEffect(() => {
@@ -247,6 +293,7 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     (b) =>
       b.veiled === true ||
       b.nsfw === true ||
+      b.sensitive === true ||
       !!b.tags?.some((t) => t.nsfw || nsfwNames.tags.includes(t.name)) ||
       !!b.collections?.some((c) => c.nsfw || nsfwNames.collections.includes(c.id)),
     [nsfwNames]
@@ -263,6 +310,50 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     [nsfwMode, nsfwNames]
   )
 
+  /** Opens this phone's window with the code. Null when accepted, else the server's message. */
+  const openWindow = useCallback(
+    async (pin: string): Promise<string | null> => {
+      try {
+        const r = await api<NsfwLock & { grant?: string }>("/api/nsfw/lock", { method: "POST", json: { pin } })
+        if (r.grant) setNsfwGrant(r.grant)
+        setLock({ pin: r.pin, timeout: r.timeout, unlocked: r.unlocked, expiresAt: r.expiresAt })
+        return null
+      } catch (e) {
+        return e instanceof ApiError ? e.message : "Code refusé."
+      }
+    },
+    [setLock]
+  )
+
+  const ensureUnlocked = useCallback(
+    async (title = "Afficher le contenu sensible") => {
+      if (!lockRef.current.pin || (lockRef.current.unlocked && hasNsfwGrant())) return true
+      // The code kept for the fingerprint: reading it asks for the finger.
+      if (prefsRef.current.pinBiometric && Platform.OS !== "web") {
+        const saved = await SecureStore.getItemAsync(PIN_KEY, { requireAuthentication: true, authenticationPrompt: title }).catch(() => null)
+        if (saved) {
+          if (!(await openWindow(saved))) return true
+          // Changed elsewhere: forget it, ask for the new one.
+          await SecureStore.deleteItemAsync(PIN_KEY).catch(() => {})
+        }
+      }
+      return askPinCode(title, async (pin) => {
+        const refused = await openWindow(pin)
+        if (!refused && prefsRef.current.pinBiometric && Platform.OS !== "web") {
+          await SecureStore.setItemAsync(PIN_KEY, pin, { requireAuthentication: true }).catch(() => {})
+        }
+        return refused
+      })
+    },
+    [openWindow]
+  )
+
+  const lockNow = useCallback(async () => {
+    setNsfwGrant(null)
+    await api("/api/nsfw/lock", { method: "DELETE" }).catch(() => {})
+    await refreshSettings()
+  }, [refreshSettings])
+
   const setNsfwEnabled = useCallback(
     async (v: boolean) => {
       if (v && prefsRef.current.panicLocked) {
@@ -273,17 +364,80 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
         update({ panicLocked: false })
       }
       if (nsfwLockedBy) return false
+      // With a code, the window first (the server refuses « Visible » without it).
+      if (v && !(await ensureUnlocked())) return false
       setServerNsfw(v)
       try {
-        await api("/api/settings", { method: "PATCH", json: { nsfwEnabled: v } })
+        const s = await api<Settings>("/api/settings", { method: "PATCH", json: { nsfwEnabled: v } })
+        // A timeout without a code: the switch itself opened the window.
+        if (s.grant) setNsfwGrant(s.grant)
+        if (!v) setNsfwGrant(null)
+        if (s.nsfwLock) setLock(s.nsfwLock)
+        setServerNsfw(s.nsfwEnabled)
       } catch {
         setServerNsfw(!v)
         return false
       }
       return true
     },
-    [nsfwLockedBy, update]
+    [nsfwLockedBy, update, ensureUnlocked, setLock]
   )
+
+  const setNsfwTimeout = useCallback(
+    async (minutes: number) => {
+      const send = () => api<Settings>("/api/settings", { method: "PATCH", json: { nsfwTimeout: minutes } })
+      try {
+        let s: Settings
+        try {
+          s = await send()
+        } catch (e) {
+          // Lengthening it with a code needs the window, like any loosening.
+          if (!(e instanceof ApiError && e.status === 403) || !(await ensureUnlocked("Allonger le délai"))) return false
+          s = await send()
+        }
+        setTimeoutState(s.nsfwTimeout ?? minutes)
+        if (s.nsfwLock) setLock(s.nsfwLock)
+        return true
+      } catch {
+        return false
+      }
+    },
+    [ensureUnlocked, setLock]
+  )
+
+  // The deadline, kept by the server: when it passes, the app asks where
+  // things stand, and drops to « Masqué ».
+  useEffect(() => {
+    if (!lock.unlocked || !lock.expiresAt) return
+    const wait = Math.max(0, new Date(lock.expiresAt).getTime() - Date.now()) + 500
+    const t = setTimeout(() => void refreshSettings(), Math.min(wait, 2_147_000_000))
+    return () => clearTimeout(t)
+  }, [lock.unlocked, lock.expiresAt, refreshSettings])
+
+  // Signs of life: a touch in the last minute restarts the server's timeout,
+  // every 30 seconds at most. An app left open untouched sends nothing.
+  const lastTouch = useRef(0)
+  useEffect(() => {
+    if (!lock.unlocked || !lock.timeout) return
+    const ping = setInterval(() => {
+      if (Date.now() - lastTouch.current > 60_000) return
+      void api<NsfwLock>("/api/nsfw/lock", { method: "PATCH", json: { touch: true } })
+        .then((l) => {
+          if (!l.unlocked) void refreshSettings()
+          else setLock(l)
+        })
+        .catch(() => {})
+    }, 30_000)
+    return () => clearInterval(ping)
+  }, [lock.unlocked, lock.timeout, refreshSettings, setLock])
+
+  // Back in the foreground: the window may have closed meanwhile.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active" && signedIn) void refreshSettings()
+    })
+    return () => sub.remove()
+  }, [signedIn, refreshSettings])
 
   const setNsfwMode = useCallback(
     async (m: NsfwMode) => {
@@ -321,6 +475,9 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
   const triggerPanic = useCallback(() => {
     const cfg = prefsRef.current.panic
     // Local first, synchronously: nothing may wait on the network here.
+    // The window goes too: showing again asks for the code (and the finger).
+    setNsfwGrant(null)
+    setLock({ ...lockRef.current, unlocked: false, expiresAt: null })
     update({ panicLocked: true })
     setServerNsfw(false)
     setPanicEpoch((e) => e + 1)
@@ -329,9 +486,9 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
     if (cfg.goHome) router.navigate("/")
     // The only feedback: a buzz the person feels and the room doesn't see.
     if (Platform.OS !== "web") void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium)
-    // Then persist it, so the website hides NSFW too.
+    // Then persist it, so the website hides NSFW too (and every window closes, there too).
     void api("/api/settings", { method: "PATCH", json: { nsfwEnabled: false } }).catch(() => {})
-  }, [update])
+  }, [update, setLock])
 
   const palette = useMemo(() => {
     // A lens may force its theme (Soirée, Nuit…) while it is in effect.
@@ -381,11 +538,37 @@ export function PrefsProvider({ children }: { children: React.ReactNode }) {
       setFilters,
       panicEpoch,
       triggerPanic,
+      nsfwLock: lock,
+      nsfwTimeout,
+      setNsfwTimeout,
+      ensureUnlocked,
+      lockNow,
+      nsfwSites,
+      setNsfwSites: setNsfwSitesState,
+      nsfwSuggest,
+      setNsfwSuggest: (v) => {
+        setNsfwSuggestState(v)
+        void api("/api/settings", { method: "PATCH", json: { nsfwSuggest: v } }).catch(() => setNsfwSuggestState(!v))
+      },
+      setPinBiometric: async (v) => {
+        if (Platform.OS === "web") return false
+        if (!v) await SecureStore.deleteItemAsync(PIN_KEY).catch(() => {})
+        else if (!(await verifyOwner("Utiliser l'empreinte pour le code"))) return false
+        update({ pinBiometric: v })
+        return true
+      },
     }),
-    [prefs, ready, palette, update, nsfwEnabled, nsfwMode, setNsfwMode, isVeiled, isSensitive, shownName, nsfwLockedBy, setNsfwEnabled, refreshSettings, nsfwParams, namesParams, filters, setFilters, panicEpoch, triggerPanic, activeLens]
+    [prefs, ready, palette, update, nsfwEnabled, nsfwMode, setNsfwMode, isVeiled, isSensitive, shownName, nsfwLockedBy, setNsfwEnabled, refreshSettings, nsfwParams, namesParams, filters, setFilters, panicEpoch, triggerPanic, activeLens, lock, nsfwTimeout, setNsfwTimeout, ensureUnlocked, lockNow, nsfwSites, nsfwSuggest]
   )
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return (
+    <Ctx.Provider value={value}>
+      {/* Any touch counts as a sign of life for the server's timeout (see above). */}
+      <View style={{ flex: 1 }} onTouchStart={() => (lastTouch.current = Date.now())}>
+        {children}
+      </View>
+    </Ctx.Provider>
+  )
 }
 
 export function usePrefs(): PrefsContext {

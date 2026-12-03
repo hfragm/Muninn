@@ -1,4 +1,4 @@
-import { Check, FolderOpen, ListChecks, Shapes, Tag as TagIcon, Trash2 } from "lucide-react-native"
+import { Check, FolderOpen, ListChecks, Shapes, ShieldAlert, Tag as TagIcon, Trash2 } from "lucide-react-native"
 import { useEffect, useState } from "react"
 import { ActivityIndicator, Pressable, View } from "react-native"
 import { Text } from "@/components/Text"
@@ -16,7 +16,7 @@ import { refreshWidgets } from "@/widget/refresh"
 import { ItemIcon } from "./ItemIcon"
 
 const TYPES = ["link", "article", "image", "note"] as const
-type Action = "tags" | "collections" | "type" | "lists"
+type Action = "tags" | "collections" | "type" | "lists" | "sensitive"
 type Mode = "add" | "remove"
 
 /** The same PUT the bookmark page uses; fields sent back unchanged, notes untouched. */
@@ -71,7 +71,7 @@ export function SelectionBar({
   /** While an action runs, the selection must not change under it. */
   onBusy: (busy: boolean) => void
 }) {
-  const { palette } = usePrefs()
+  const { palette, ensureUnlocked } = usePrefs()
   const insets = useSafeAreaInsets()
   const [sheet, setSheet] = useState<Action | null>(null)
   const [progress, setProgress] = useState<string | null>(null)
@@ -148,6 +148,7 @@ export function SelectionBar({
           {button(FolderOpen, "Collection", () => setSheet("collections"), "Collections de la sélection")}
           {button(ListChecks, "Listes", () => setSheet("lists"), "Mettre la sélection dans des listes")}
           {button(Shapes, "Type", () => setSheet("type"), "Type de la sélection")}
+          {button(ShieldAlert, "Sensible", () => setSheet("sensitive"), "Marquer la sélection sensible")}
           {button(Trash2, "Supprimer", remove, "Supprimer la sélection", palette.coral)}
         </View>
       )}
@@ -173,6 +174,26 @@ export function SelectionBar({
       ) : null}
 
       {sheet === "lists" ? <ListsSheet count={n} onClose={() => setSheet(null)} onApply={intoLists} /> : null}
+
+      {sheet === "sensitive" ? (
+        <Sheet visible title="Sensible" action="" actionDisabled onAction={() => {}} onClose={() => setSheet(null)}>
+          <Muted style={{ fontSize: 13, marginBottom: 8 }}>
+            {n > 1 ? `Les ${n} plumes sélectionnées` : "La plume sélectionnée"}, quels que soient leurs tags : masquées ou voilées comme le contenu NSFW.
+          </Muted>
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            {/* Only the mark is sent: a veiled plume holds a placeholder, never written back. */}
+            <Chip label="Marquer sensible" onPress={() => void run("Marquage", (b) => api(`/api/bookmarks/${b.id}`, { method: "PUT", json: { nsfw: true } }))} />
+            <Chip
+              label="Retirer la marque"
+              onPress={async () => {
+                // Unmarking, with a code, needs the window (the server's lib/nsfw-lock.ts).
+                if (!(await ensureUnlocked("Retirer une protection"))) return
+                void run("Retrait", (b) => api(`/api/bookmarks/${b.id}`, { method: "PUT", json: { nsfw: false } }))
+              }}
+            />
+          </View>
+        </Sheet>
+      ) : null}
 
       {sheet === "type" ? (
         <Sheet visible title="Changer le type" action="" actionDisabled onAction={() => {}} onClose={() => setSheet(null)}>

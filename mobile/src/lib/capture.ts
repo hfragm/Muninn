@@ -108,17 +108,18 @@ async function readShot(s: Shot): Promise<{ uri: string; location: { latitude: n
 
 /**
  * Send one shot to the server and file it as a bookmark in `collectionIds`.
- * With `withPlace`, the plume keeps where it was taken (see lib/place.ts).
+ * With `withPlace`, the plume keeps where it was taken (see lib/place.ts);
+ * with `nsfw`, it is marked « Sensible » on its own.
  */
-export async function importShot(s: Shot, collectionIds: string[], withPlace = false): Promise<void> {
+export async function importShot(s: Shot, collectionIds: string[], withPlace = false, nsfw = false): Promise<void> {
   const { uri, location } = await readShot(s)
   const where = withPlace ? await photoPlace(location) : null
   const place = where ? { latitude: where.latitude, longitude: where.longitude, place: where.place } : {}
   if (s.kind === "photo") {
     const { image, analysis } = await uploadImage(uri)
-    await api("/api/bookmarks", { method: "POST", json: { title: shotTitle(s), type: "image", image, analysis, collectionIds, ...place } })
+    await api("/api/bookmarks", { method: "POST", json: { title: shotTitle(s), type: "image", image, analysis, collectionIds, nsfw, ...place } })
     return
   }
   const { image, analysis, video } = await uploadVideoWithPoster(uri, { durationMs: s.duration * 1000 })
-  await api("/api/bookmarks", { method: "POST", json: { title: shotTitle(s), type: "video", image, analysis, video, collectionIds, ...place } })
+  await api("/api/bookmarks", { method: "POST", json: { title: shotTitle(s), type: "video", image, analysis, video, collectionIds, nsfw, ...place } })
 }

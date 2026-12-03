@@ -11,10 +11,11 @@ import { ListChips } from "@/components/ListEditor"
 import { ImageViewer } from "@/components/ImageViewer"
 import { VideoPlayer } from "@/components/VideoPlayer"
 import { SnapshotTimeline } from "@/components/SnapshotTimeline"
+import { SensitiveRow } from "@/components/SensitiveRow"
 import { Button, Field, Label, Muted, TagBadge, Thumb } from "@/components/ui"
 import { confirmDestructive } from "@/lib/confirm"
 import { usePrefs } from "@/lib/prefs"
-import { fetchRevealed, useReveal } from "@/lib/reveal"
+import { fetchRevealed, LOCKED, useReveal } from "@/lib/reveal"
 import { api, ApiError, goneIsDone } from "@/lib/session"
 import { refreshWidgets } from "@/widget/refresh"
 import Svg, { G, Path } from "react-native-svg"
@@ -23,7 +24,7 @@ import type { Bookmark, List } from "@/lib/types"
 import { typeLabel } from "@/lib/labels"
 import { ItemIcon } from "@/components/ItemIcon"
 import { Markdown } from "@/components/Markdown"
-import { notice } from "@/components/Dialog"
+import { notice, toast } from "@/components/Dialog"
 import { ShareSheet } from "@/components/ShareSheet"
 
 function domain(url?: string | null) {
@@ -45,7 +46,7 @@ function ago(iso: string) {
 
 export default function BookmarkScreen() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { palette, setFilters, nsfwParams, panicEpoch, isVeiled, shownName } = usePrefs()
+  const { palette, setFilters, nsfwParams, panicEpoch, isVeiled, shownName, ensureUnlocked, nsfwMode } = usePrefs()
   // Veiled bookmark: the server sent a placeholder. Holding the eye fetches the
   // plume in clear for as long as it is held; « Dévoiler la page » fetches it
   // for the rest of the visit. Neither copy outlives this screen.
@@ -180,9 +181,34 @@ export default function BookmarkScreen() {
     goBack()
   }
 
+  /**
+   * « Sensible » on this plume alone. Marked while sensitive content is
+   * hidden, it leaves the screen at once; veiled, it reloads as the placeholder.
+   */
+  const setSensitive = async (v: boolean) => {
+    try {
+      await api(`/api/bookmarks/${b.id}`, { method: "PUT", json: { nsfw: v } })
+    } catch {
+      void notice("Changement impossible", "Vérifie la connexion et réessaie.")
+      return
+    }
+    refreshWidgets()
+    if (v && nsfwMode !== "visible") {
+      setClear(null)
+      toast(nsfwMode === "hidden" ? "Plume marquée sensible : masquée" : "Plume marquée sensible : voilée")
+      if (nsfwMode === "hidden") goBack()
+      else setAttempt((a) => a + 1)
+      return
+    }
+    setB((prev) => (prev ? { ...prev, nsfw: v } : prev))
+    setClear((prev) => (prev ? { ...prev, nsfw: v } : prev))
+  }
+
   const unveil = async () => {
-    const d = await fetchRevealed(b.id)
-    if (!d) {
+    let d = await fetchRevealed(b.id)
+    // With a code: asked once (or the finger), then the plume again.
+    if (d === LOCKED) d = (await ensureUnlocked()) ? await fetchRevealed(b.id) : null
+    if (!d || d === LOCKED) {
       void notice("Impossible d'afficher ce contenu", "Vérifie la connexion et réessaie.")
       return
     }
@@ -348,6 +374,8 @@ export default function BookmarkScreen() {
         {b.readOnly ? null : (
           <Button label="Partager à des amis" kind="ghost" onPress={() => setSharing(true)} icon={<Send size={16} color={palette.teal} strokeWidth={2.2} />} style={{ marginTop: 10, height: 46 }} />
         )}
+
+        {b.readOnly || sealed ? null : <SensitiveRow value={!!b.nsfw} url={b.url} onChange={(v) => void setSensitive(v)} style={{ marginTop: 16 }} />}
 
         {b.owner ? (
           <Pressable onPress={() => router.push(`/user/${b.owner!.username}`)} style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 16 }}>

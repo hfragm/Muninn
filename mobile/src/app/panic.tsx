@@ -73,7 +73,8 @@ export default function PanicSettings() {
 
       <Muted style={{ fontSize: 12, lineHeight: 18, marginTop: 8 }}>
         Aucun message à l&apos;écran, seulement une vibration. Le réglage NSFW est enregistré sur le serveur : le site le masque
-        aussi. Sur le téléphone, le masquage passe par-dessus une lentille qui forcerait l&apos;affichage.
+        aussi. Sur le téléphone, le masquage passe par-dessus une lentille qui forcerait l&apos;affichage. Les accès ouverts par le
+        code se ferment partout : réafficher redemande le code, y compris pour une plume marquée sensible ou d&apos;un site sensible.
         {panic.trigger !== "shake" && panic.trigger !== "title" ? " Un tap seul sur cet onglet l'ouvre toujours, avec un court délai." : ""}
       </Muted>
     </SubScreen>

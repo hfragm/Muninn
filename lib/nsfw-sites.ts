@@ -56,7 +56,8 @@ export const ADULT_TLDS: readonly string[] = ["xxx", "porn", "adult", "sex"]
 /** Longest list an account may keep: enough for anyone, small enough for the gate's SQL. */
 export const MAX_SITES = 200
 
-const LABEL = /^(?!-)[a-z0-9-]{1,63}(?<!-)$/
+// No lookbehind: the phone's JavaScript engine is the same code.
+const LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/
 
 /**
  * A domain as typed (« OnlyFans.com », « https://www.onlyfans.com/x »,
@@ -120,7 +121,7 @@ export function suggestedSite(url: string | null | undefined, own: readonly stri
 /** Lower case, trailing dot dropped, each non-ASCII label as « xn--… ». Null when unusable. */
 export function toAsciiHost(raw: string): string | null {
   // The ideographic and full-width full stops are dots too (IDNA).
-  const host = raw.normalize("NFC").toLowerCase().replace(/[。．｡]/g, ".").replace(/\.+$/, "")
+  const host = (typeof raw.normalize === "function" ? raw.normalize("NFC") : raw).toLowerCase().replace(/[。．｡]/g, ".").replace(/\.+$/, "")
   if (!host || host.length > 253) return null
   const labels = host.split(".")
   const out: string[] = []
