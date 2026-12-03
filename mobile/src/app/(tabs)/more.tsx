@@ -1,6 +1,6 @@
 import Constants from "expo-constants"
 import { router } from "expo-router"
-import { Ban, BarChart2, Bell, Sprout, ChevronRight, CloudCheck, Glasses, Inbox, Shuffle, CalendarClock, LogOut, Monitor, Settings, Tag, UserRound, Users } from "lucide-react-native"
+import { ArrowDownUp, Ban, BarChart2, Bell, Sprout, ChevronRight, CloudCheck, Glasses, Inbox, Shuffle, CalendarClock, LogOut, Monitor, Settings, Tag, UserRound, Users } from "lucide-react-native"
 import { useCallback, useEffect, useState } from "react"
 import { Linking, Pressable, ScrollView, View } from "react-native"
 import { Text } from "@/components/Text"
@@ -120,6 +120,7 @@ export default function More() {
         <Row icon={ic(Ban, palette.sub)} tint={palette.sub} label="Comptes bloqués" right={chevron} onPress={() => router.push("/blocked")} />
         <Row icon={ic(UserRound, palette.sub)} tint={palette.sub} label="Compte" right={chevron} onPress={() => router.push("/account")} />
         <Row icon={ic(Settings, palette.sub)} tint={palette.sub} label="Réglages" right={chevron} onPress={() => router.push("/settings")} />
+        <Row icon={ic(ArrowDownUp, palette.sub)} tint={palette.sub} label="Importer / exporter" sub="Favoris des navigateurs (.html)" right={chevron} onPress={() => router.push("/import-export")} />
       </List>
 
       {section("Apparence")}
