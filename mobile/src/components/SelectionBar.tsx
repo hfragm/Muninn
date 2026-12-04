@@ -19,21 +19,19 @@ const TYPES = ["link", "article", "image", "note"] as const
 type Action = "tags" | "collections" | "type" | "lists" | "sensitive"
 type Mode = "add" | "remove"
 
-/** The same PUT the bookmark page uses; fields sent back unchanged, notes untouched. */
-function put(b: Bookmark, patch: { tagIds?: string[]; collectionIds?: string[]; type?: string }) {
-  return api(`/api/bookmarks/${b.id}`, {
-    method: "PUT",
-    json: {
-      url: b.url,
-      title: b.title,
-      description: b.description,
-      image: b.image,
-      favicon: b.favicon,
-      type: patch.type ?? b.type,
-      tagIds: patch.tagIds ?? b.tags.map((t) => t.id),
-      collectionIds: patch.collectionIds ?? (b.collections ?? []).map((c) => c.id),
-    },
-  })
+/**
+ * Only the field being changed: the route updates field by field, and only the
+ * keys it is sent. Re-sending the rest from the grid's copy wrote a veiled
+ * plume's placeholder (« Contenu voilé », no url, the /api/veil image) over the
+ * real one.
+ */
+function put(b: Bookmark, patch: { tagIds: string[] } | { collectionIds: string[] } | { type: string }) {
+  return api(`/api/bookmarks/${b.id}`, { method: "PUT", json: patch })
+}
+
+/** « N plumes voilées ignorées » */
+function veiledSkipped(k: number) {
+  return k ? `${k} plume${k > 1 ? "s" : ""} voilée${k > 1 ? "s" : ""} ignorée${k > 1 ? "s" : ""} : dévoile-l${k > 1 ? "es" : "a"} pour changer ${k > 1 ? "leurs" : "ses"} tags ou collections.` : null
 }
 
 /** Run `fn` over every item, four at a time, reporting progress. Returns how many failed. */
@@ -77,14 +75,26 @@ export function SelectionBar({
   const [progress, setProgress] = useState<string | null>(null)
   const n = selected.length
 
-  const run = async (label: string, fn: (b: Bookmark) => Promise<unknown>) => {
+  /**
+   * `skipVeiled`: a veiled plume arrives as a placeholder with no tags or
+   * collections, so a change computed from it would replace the real ones.
+   * Those are left out, and said so.
+   */
+  const run = async (label: string, fn: (b: Bookmark) => Promise<unknown>, skipVeiled = false) => {
+    const items = skipVeiled ? selected.filter((b) => !b.veiled) : selected
+    const skipped = selected.length - items.length
+    const total = items.length
     setSheet(null)
-    setProgress(`${label} 0/${n}`)
+    setProgress(`${label} 0/${total}`)
     onBusy(true)
-    const failed = await inBatches(selected, fn, (d) => setProgress(`${label} ${d}/${n}`))
+    const failed = await inBatches(items, fn, (d) => setProgress(`${label} ${d}/${total}`))
     setProgress(null)
     onBusy(false)
-    onDone(failed ? `${failed} plume${failed > 1 ? "s" : ""} n'${failed > 1 ? "ont" : "a"} pas pu être modifiée${failed > 1 ? "s" : ""}.` : null)
+    const problems = [
+      failed ? `${failed} plume${failed > 1 ? "s" : ""} n'${failed > 1 ? "ont" : "a"} pas pu être modifiée${failed > 1 ? "s" : ""}.` : null,
+      veiledSkipped(skipped),
+    ].filter(Boolean)
+    onDone(problems.length ? problems.join(" ") : null)
   }
 
   /** Into or out of checklists: one request per list, all the selection at once. The plumes are kept. */
@@ -168,7 +178,7 @@ export function SelectionBar({
               const current = (b.collections ?? []).map((c) => c.id)
               const next = mode === "add" ? [...new Set([...current, ...ids])] : current.filter((id) => !ids.includes(id))
               return next.length === current.length && next.every((id) => current.includes(id)) ? Promise.resolve() : put(b, { collectionIds: next })
-            })
+            }, true)
           }
         />
       ) : null}

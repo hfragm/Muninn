@@ -48,6 +48,8 @@ export default function BookmarkPage() {
   const [veiledCopy, setVeiledCopy] = useState<Bookmark | null>(null)
   const unveiled = veiledCopy !== null
   const [unveiling, setUnveiling] = useState(false)
+  /** An image « Récupérer » found, to send with the next save; null when none. */
+  const [fetchedImage, setFetchedImage] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   /** The request failed (not a 404): « Plume introuvable » would be a lie. */
   const [failed, setFailed] = useState(false)
@@ -88,6 +90,7 @@ export default function BookmarkPage() {
         setVeiledCopy(null)
         if (!b || b.error) { setBookmark(null); return }
         setBookmark(b)
+        setFetchedImage(null)
         setTitle(b.title)
         setDescription(b.description ?? "")
         setEditCollections(b.collections ?? [])
@@ -118,6 +121,7 @@ export default function BookmarkPage() {
 
   function fill(b: Bookmark) {
     setBookmark(b)
+    setFetchedImage(null)
     setTitle(b.title)
     setDescription(b.description ?? "")
     setEditCollections(b.collections ?? [])
@@ -183,7 +187,10 @@ export default function BookmarkPage() {
       const meta = await res.json()
       if (meta.title) setTitle(meta.title)
       if (meta.description) setDescription(meta.description)
-      if (meta.image) setBookmark((b) => b ? { ...b, image: meta.image } : b)
+      if (meta.image) {
+        setBookmark((b) => b ? { ...b, image: meta.image } : b)
+        setFetchedImage(meta.image)
+      }
       toast.success("Métadonnées récupérées")
     } catch {
       toast.error("Rechargement impossible")
@@ -194,21 +201,22 @@ export default function BookmarkPage() {
 
   async function handleSave() {
     if (!bookmark) return
+    // The placeholder holds no real title or tags: never written back. The
+    // form is only offered once unveiled; this is the last guard.
+    if (isVeiled(bookmark) && !unveiled) return
     setSaving(true)
     try {
-      // `notes` is deliberately omitted: NotesEditor owns it and holds the
-      // current value. Spreading the stale copy from this page's state would
-      // silently revert a note saved a moment ago.
-      const { notes: _ownedByNotesEditor, ...rest } = bookmark
-      void _ownedByNotesEditor
-
+      // Only what this form edits. Spreading the page's copy re-sent every
+      // field it holds (image, video, icon, place, nsfw…), and a veiled
+      // placeholder's « Contenu voilé » with them. `notes` belongs to
+      // NotesEditor, which holds the current value.
       const res = await fetch(`/api/bookmarks/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...rest,
           title,
           description,
+          ...(fetchedImage ? { image: fetchedImage } : {}),
           tagIds: editTags.map((t) => t.id),
           collectionIds: editCollections.map((c) => c.id),
         }),
@@ -216,6 +224,7 @@ export default function BookmarkPage() {
       if (!res.ok) throw new Error()
       const updated = await res.json()
       setBookmark(updated)
+      setFetchedImage(null)
       setEditing(false)
       toast.success("Plume mise à jour")
     } catch {

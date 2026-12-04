@@ -97,6 +97,13 @@ function Form({ bookmark, onClose, onSaved }: { bookmark: Bookmark; onClose: () 
   }
 
   const save = async () => {
+    // A veiled placeholder holds no real title, url or image: saving it would
+    // write « Contenu voilé » over the plume. The screen hides « Modifier »
+    // until it is unveiled; this is the last guard.
+    if (bookmark.veiled) {
+      setError("Dévoile cette plume pour la modifier.")
+      return
+    }
     setBusy(true)
     setError(null)
     try {
@@ -106,9 +113,11 @@ function Form({ bookmark, onClose, onSaved }: { bookmark: Bookmark; onClose: () 
           url: url.trim() || null,
           title: title.trim(),
           description: description.trim() || null,
-          image: fetched?.image !== undefined ? fetched.image : bookmark.image,
           type,
-          favicon: fetched?.favicon !== undefined ? fetched.favicon : bookmark.favicon,
+          // Image and favicon only when « Relire la page » found new ones: the
+          // copy this sheet was opened with is never sent back.
+          ...(fetched?.image !== undefined ? { image: fetched.image } : {}),
+          ...(fetched?.favicon !== undefined ? { favicon: fetched.favicon } : {}),
           ...(fetched?.analysis ? { analysis: fetched.analysis } : {}),
           icon,
           tagIds: [...new Set([...tagIds, ...hiddenTagIds])],

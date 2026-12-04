@@ -149,19 +149,9 @@ export default function BookmarkScreen() {
   const saveNotes = async () => {
     const next = notes
     try {
-      await api(`/api/bookmarks/${b.id}`, {
-        method: "PUT",
-        // The route assigns these fields wholesale, so send them back unchanged.
-        json: {
-          url: b.url,
-          title: b.title,
-          description: b.description,
-          image: b.image,
-          type: b.type,
-          favicon: b.favicon,
-          notes: next,
-        },
-      })
+      // Only `notes`: the route updates the keys it is sent. Re-sending the
+      // rest from this screen's copy could write back a stale or veiled one.
+      await api(`/api/bookmarks/${b.id}`, { method: "PUT", json: { notes: next } })
       setSavedNotes(next)
     } catch {
       setNotes(savedNotes)
