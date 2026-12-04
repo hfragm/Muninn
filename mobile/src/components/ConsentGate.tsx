@@ -24,6 +24,7 @@ export function ConsentGate() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- signed out: forget the last account's consent
     if (!session.signedIn) return setState(null)
     api<{ needsConsent?: boolean; ageConfirmed?: boolean }>("/api/account")
       .then((a) => {

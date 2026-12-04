@@ -40,6 +40,7 @@ export function ReorderSheet({
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     if (visible) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset only when the sheet opens, by design
       setOrder(items)
       setError(null)
     }

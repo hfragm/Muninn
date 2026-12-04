@@ -106,6 +106,7 @@ function DialogModal() {
   useEffect(() => {
     show = (r) => setCurrent((c) => (c ? (queue.push(r), c) : r))
     const first = queue.shift()
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- shows a dialog asked for before this host mounted
     if (first) setCurrent(first)
     return () => {
       show = null

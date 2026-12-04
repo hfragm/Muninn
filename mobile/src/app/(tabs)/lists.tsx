@@ -82,6 +82,7 @@ export default function Lists() {
         .catch(async () => {
           if (retry) {
             await new Promise((r) => setTimeout(r, 2000))
+            // eslint-disable-next-line react-hooks/immutability -- the retry calls this same callback, assigned by the time it runs
             return loadLists(false)
           }
           setListsFailed(true)
@@ -162,6 +163,7 @@ export default function Lists() {
   const [selected, setSelected] = useState<Set<string> | null>(null)
   const selecting = selected !== null
   useHideTabBar("lists", selecting)
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- another list opened: its selection starts empty
   useEffect(() => setSelected(null), [listId])
   // Android's back button leaves the selection before leaving the screen.
   useEffect(() => {

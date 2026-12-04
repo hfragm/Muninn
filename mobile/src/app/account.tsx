@@ -68,6 +68,7 @@ export default function AccountScreen() {
       })
       .catch((e) => setLoadError(e instanceof Error ? e.message : "Compte injoignable."))
   }, [])
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- load on open: the same load the retry button runs
   useEffect(load, [load])
 
   const patch = async (body: Partial<Account>) => {
@@ -224,7 +225,7 @@ export default function AccountScreen() {
         ) : null}
       </List>
       {account.role === "admin" ? (
-        <Muted style={{ fontSize: 12, marginTop: 8, marginLeft: 8 }}>Le compte administrateur du serveur ne se supprime pas depuis l'application.</Muted>
+        <Muted style={{ fontSize: 12, marginTop: 8, marginLeft: 8 }}>Le compte administrateur du serveur ne se supprime pas depuis l&apos;application.</Muted>
       ) : null}
 
       {deleting ? (
@@ -309,6 +310,7 @@ function StorageUsage() {
       .finally(() => setBusy(false))
   }, [])
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- load on open: the same load the retry button runs
     void load(false)
   }, [load])
   const parts = usage

@@ -256,7 +256,32 @@ const PAD = 30
  * one soft shadow all round. The + then reads as rising out of the bar
  * itself rather than floating above it.
  */
-function BarShape({ width, fab, color, isDark }: { width: number; fab: { x: number; y: number; r: number }; color: string; isDark: boolean }) {
+function BarShape(props: { width: number; fab: { x: number; y: number; r: number }; color: string; isDark: boolean }) {
+  return Platform.OS === "web" ? <WebBarShape {...props} /> : <SkiaBarShape {...props} />
+}
+
+/**
+ * The web preview's bar: Skia's web build lacks the image filters the sheet
+ * needs (erode, dilate, drop shadows), so a pill and a disc around the +,
+ * with CSS shadows. The bump's shadow is cast upward only, so it does not
+ * fall across the pill.
+ */
+function WebBarShape({ width, fab, color, isDark }: { width: number; fab: { x: number; y: number; r: number }; color: string; isDark: boolean }) {
+  const r = fab.r + BUMP_MARGIN
+  const fill = alpha(color, isDark ? 0.92 : 0.9)
+  const lo = isDark ? "rgba(0,0,0,0.55)" : "rgba(98,106,160,0.22)"
+  const hi = isDark ? "rgba(0,0,0,0.4)" : "rgba(98,106,160,0.12)"
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: 16, top: 14, width, height: BAR_HEIGHT }}>
+      <View style={{ position: "absolute", left: fab.x - r, top: fab.y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: fill, boxShadow: `0px -2px 6px ${hi}` }} />
+      <View style={{ position: "absolute", left: 0, top: 0, width, height: BAR_HEIGHT, borderRadius: BAR_HEIGHT / 2, backgroundColor: fill, boxShadow: `0px 8px 12px ${lo}, 0px -2px 6px ${hi}` }} />
+      {/* Covers the pill's top shadow under the bump, so the two read as one sheet. */}
+      <View style={{ position: "absolute", left: fab.x - r, top: fab.y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: fill }} />
+    </View>
+  )
+}
+
+function SkiaBarShape({ width, fab, color, isDark }: { width: number; fab: { x: number; y: number; r: number }; color: string; isDark: boolean }) {
   const rise = Math.max(0, fab.r + BUMP_MARGIN - fab.y)
   const shape = useMemo(() => {
     const bar = Skia.PathBuilder.Make()

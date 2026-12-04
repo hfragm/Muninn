@@ -77,7 +77,7 @@ export default function Register() {
         <View style={{ gap: 6 }}>
           <Label>Email</Label>
           <Field value={email} onChangeText={setEmail} placeholder="toi@exemple.fr" autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" />
-          <Label style={{ marginTop: 8 }}>Nom d'utilisateur</Label>
+          <Label style={{ marginTop: 8 }}>Nom d&apos;utilisateur</Label>
           <Field
             value={username}
             onChangeText={(v) => setUsername(v.toLowerCase().replace(/[^a-z0-9_.]/g, ""))}
@@ -87,14 +87,14 @@ export default function Register() {
             maxLength={24}
             autoComplete="username"
           />
-          <Text style={{ color: palette.sub, fontSize: 12, marginLeft: 12 }}>C'est par ce nom que tes amis te trouveront.</Text>
+          <Text style={{ color: palette.sub, fontSize: 12, marginLeft: 12 }}>C&apos;est par ce nom que tes amis te trouveront.</Text>
           <Label style={{ marginTop: 8 }}>Mot de passe</Label>
           <Field value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" placeholder="10 caractères minimum" />
           <Label style={{ marginTop: 8 }}>Confirmer le mot de passe</Label>
           <Field value={confirm} onChangeText={setConfirm} secureTextEntry autoComplete="new-password" />
 
           <View style={{ flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 }}>
-            <Text style={{ flex: 1, color: palette.ink, fontSize: 13 }}>J'ai 18 ans ou plus. Muninn peut contenir des contenus réservés aux adultes.</Text>
+            <Text style={{ flex: 1, color: palette.ink, fontSize: 13 }}>J&apos;ai 18 ans ou plus. Muninn peut contenir des contenus réservés aux adultes.</Text>
             <Toggle value={confirmAge} onChange={setConfirmAge} />
           </View>
           {askTerms ? (

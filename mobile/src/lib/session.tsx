@@ -236,6 +236,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       method: "POST",
       json: { email, password },
     })
+    // eslint-disable-next-line react-hooks/immutability -- keep is a hoisted function declaration
     await keep(server, email, answer)
   }, [])
 

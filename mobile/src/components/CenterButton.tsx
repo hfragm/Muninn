@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react-native"
-import { View } from "react-native"
+import { Platform, View } from "react-native"
 import { usePrefs } from "@/lib/prefs"
 import { alpha, raised } from "@/lib/theme"
 import { mix, PaperFab } from "./PaperFab"
@@ -16,7 +16,8 @@ export function CenterButton({ size = 62, tint, pressed }: { size?: number; tint
   const { palette, fabStyle, isDark } = usePrefs()
   const color = tint ?? palette.teal
 
-  if (fabStyle === "paper") return <PaperFab size={size} tint={tint} />
+  // The paper cut needs Skia, which the web preview does not draw: relief there.
+  if (fabStyle === "paper" && Platform.OS !== "web") return <PaperFab size={size} tint={tint} />
 
   if (fabStyle === "discs") {
     const k = size / 62

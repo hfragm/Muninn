@@ -2,7 +2,7 @@ import { Image } from "expo-image"
 import { LinearGradient } from "expo-linear-gradient"
 import { useEffect, useRef, useState } from "react"
 import Animated, { interpolateColor, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from "react-native-reanimated"
-import { Pressable, StyleSheet, View, type TextInputProps, type TextStyle, type ViewStyle } from "react-native"
+import { Platform, Pressable, StyleSheet, View, type TextInputProps, type TextStyle, type ViewStyle } from "react-native"
 import { Text, TextInput } from "@/components/Text"
 import { rawEndpoint, resolveUrl } from "@/lib/session"
 import { isVeilUrl } from "@/lib/reveal"
@@ -20,11 +20,36 @@ export function Title({ children, style, onPress }: { children: React.ReactNode;
   const { palette } = usePrefs()
   const size = (StyleSheet.flatten(style)?.fontSize as number | undefined) ?? 76
   const label = typeof children === "string" || typeof children === "number" ? String(children) : null
+  // Skia's web build cannot cut the paper (no erode, displacement or font manager): flat capitals there.
+  if (label !== null && Platform.OS === "web") return <WebTitle size={size} minSize={Math.min(26, size)} onPress={onPress}>{label}</WebTitle>
   if (label !== null) return <PaperTitle size={size} minSize={Math.min(26, size)} onPress={onPress}>{label}</PaperTitle>
   return (
     <Text onPress={onPress} suppressHighlighting style={[{ fontFamily: fonts.display, fontSize: size, color: palette.ink }, style]}>
       {children}
     </Text>
+  )
+}
+
+/** PaperTitle's layout in flat Archivo Black, for the web preview: centred capitals, shrunk to fit the width. */
+function WebTitle({ children, size, minSize, onPress }: { children: string; size: number; minSize: number; onPress?: () => void }) {
+  const { palette } = usePrefs()
+  const [avail, setAvail] = useState(0)
+  const word = children.toLocaleUpperCase("fr-FR")
+  // Archivo Black capitals run about 0.8 em wide.
+  const fit = avail ? Math.floor(Math.max(minSize, Math.min(size, avail / (word.length * 0.8)))) : size
+  return (
+    <View style={{ alignSelf: "stretch", alignItems: "center" }} onLayout={(e) => setAvail(Math.floor(e.nativeEvent.layout.width) - 6)}>
+      <Text
+        numberOfLines={1}
+        onPress={onPress}
+        suppressHighlighting
+        accessibilityRole="header"
+        accessibilityLabel={children}
+        style={{ fontFamily: fonts.display, fontSize: fit, letterSpacing: (fit * 2) / 80, lineHeight: (fit * 92) / 80, color: palette.ink, textAlign: "center", alignSelf: "stretch" }}
+      >
+        {word}
+      </Text>
+    </View>
   )
 }
 
